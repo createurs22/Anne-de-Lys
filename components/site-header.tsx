@@ -1,6 +1,17 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { emailClient, seDeconnecter } from "@/lib/projets";
 
 export function SiteHeader() {
+  const [email, setEmail] = useState<string | null>(null);
+  const router = useRouter();
+  useEffect(() => {
+    emailClient().then(setEmail);
+  }, []);
+
   return (
     <header className="flex h-[70px] shrink-0 items-center justify-between border-b border-border bg-ivory px-6 md:px-14">
       <Link href="/" className="flex items-center gap-4" aria-label="Anne de Lys, accueil">
@@ -11,9 +22,28 @@ export function SiteHeader() {
         </span>
       </Link>
       <nav className="flex items-center gap-5">
-        <Link href="/login" className="text-sm text-navy hover:underline">
-          Login
-        </Link>
+        {email ? (
+          <>
+            <Link href="/projets" className="text-sm text-navy hover:underline">
+              Mes projets
+            </Link>
+            <button
+              onClick={async () => {
+                await seDeconnecter();
+                setEmail(null);
+                router.push("/");
+              }}
+              className="hidden text-sm text-muted-foreground hover:underline sm:inline"
+              title={email}
+            >
+              Se déconnecter
+            </button>
+          </>
+        ) : (
+          <Link href="/login" className="text-sm text-navy hover:underline">
+            Login
+          </Link>
+        )}
         <Link
           href="/chat"
           className="rounded-full bg-navy px-5 py-2.5 text-sm font-medium text-ivory hover:bg-[#22355E]"

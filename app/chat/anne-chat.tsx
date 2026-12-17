@@ -82,8 +82,13 @@ function AvatarAnne({ taille = 36 }: { taille?: number }) {
 export function AnneChat({ premierMessage, projetId }: { premierMessage?: string; projetId?: string }) {
   const [initial, setInitial] = useState<{ id: string; messages: UIMessage[] } | null>(null);
   useEffect(() => {
-    const existant = projetId ? lireProjet(projetId) : undefined;
-    setInitial(existant ? { id: existant.id, messages: existant.messages } : { id: nouvelId(), messages: [] });
+    let actif = true;
+    (projetId ? lireProjet(projetId) : Promise.resolve(undefined)).then((existant) => {
+      if (actif) setInitial(existant ? { id: existant.id, messages: existant.messages } : { id: nouvelId(), messages: [] });
+    });
+    return () => {
+      actif = false;
+    };
   }, [projetId]);
   if (!initial) return <div className="flex-1" />;
   return (
@@ -110,7 +115,7 @@ function ChatAnne({
     messages: messagesInitiaux,
     transport: new DefaultChatTransport({ api: "/api/chat" }),
   });
-  const [enregistre, setEnregistre] = useState<"non" | "ok" | "erreur">("non");
+  const [sauvegarde, setSauvegarde] = useState<{ pour?: unknown; statut: "non" | "ok" | "local" | "erreur" }>({ statut: "non" });
   const [saisie, setSaisie] = useState("");
   const [panneauOuvert, setPanneauOuvert] = useState(false);
   const finRef = useRef<HTMLDivElement>(null);
@@ -128,9 +133,8 @@ function ChatAnne({
   }, [messages, status]);
 
   const etat = useMemo(() => dernierEtat(messages), [messages]);
-  useEffect(() => {
-    setEnregistre((e) => (e === "ok" ? "non" : e));
-  }, [etat]);
+  // Le statut « enregistré » ne vaut que pour l'état du lit au moment de l'enregistrement.
+  const enregistre = sauvegarde.pour === etat || sauvegarde.statut === "erreur" ? sauvegarde.statut : "non";
   const total = (etat?.lignes ?? []).reduce((s, l) => s + l.prixUnitaire * (l.quantite ?? 1), 0);
   const occupe = status === "submitted" || status === "streaming";
 
@@ -309,10 +313,10 @@ function ChatAnne({
           etat={etat}
           total={total}
           enregistre={enregistre}
-          onEnregistrer={() => {
+          onEnregistrer={async () => {
             if (!etat) return;
-            const ok = enregistrerProjet({ id: projetId, total, etat, messages });
-            setEnregistre(ok ? "ok" : "erreur");
+            const r = await enregistrerProjet({ id: projetId, total, etat, messages });
+            setSauvegarde({ pour: etat, statut: !r ? "erreur" : r.enLigne ? "ok" : "local" });
           }}
           onFermer={() => setPanneauOuvert(false)}
         />
@@ -342,7 +346,7 @@ function MonLit({
 }: {
   etat?: EtatMonLit;
   total: number;
-  enregistre: "non" | "ok" | "erreur";
+  enregistre: "non" | "ok" | "local" | "erreur";
   onEnregistrer: () => void;
   onFermer: () => void;
 }) {
@@ -431,7 +435,7 @@ function MonLit({
             <span className="font-serif text-3xl text-navy">{euros(total)}</span>
           </div>
           <p className="mb-4 text-xs text-muted-foreground">Éco-participation incluse · livraison au pied de l&apos;immeuble offerte</p>
-          {enregistre === "ok" ? (
+          {enregistre === "ok" || enregistre === "local" ? (
             <div className="flex items-center justify-between rounded-full border border-linen bg-ivory px-5 py-3 text-sm">
               <span className="flex items-center gap-2 text-navy">
                 <Check className="size-4 text-gold-deep" aria-hidden /> Projet enregistré
@@ -453,9 +457,19 @@ function MonLit({
               L&apos;enregistrement n&apos;a pas fonctionné sur ce navigateur (navigation privée ?).
             </p>
           )}
-          <p className="mt-2 text-center text-[11px] text-muted-foreground">
-            Enregistré sur cet appareil. Vous pourrez le commander à tout moment.
-          </p>
+          {enregistre === "local" ? (
+            <p className="mt-2 text-center text-[11px] text-muted-foreground">
+              Enregistré sur cet appareil.{" "}
+              <Link href={`/login?retour=${encodeURIComponent("/projets")}`} className="underline underline-offset-2">
+                Connectez-vous
+              </Link>{" "}
+              pour le retrouver partout.
+            </p>
+          ) : (
+            <p className="mt-2 text-center text-[11px] text-muted-foreground">
+              Vous pourrez le reprendre et le commander à tout moment.
+            </p>
+          )}
         </div>
       )}
     </div>

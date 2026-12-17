@@ -1,6 +1,7 @@
 "use client";
 
-// Projets enregistrés dans le navigateur du client (en attendant les comptes clients).
+// Projets « Mon lit » : enregistrés en ligne quand le client est connecté (Login par lien e-mail),
+// et toujours aussi sur l'appareil, pour ne rien perdre avant la connexion.
 import type { UIMessage } from "ai";
 import type { EtatMonLit } from "@/lib/mon-lit";
 
@@ -15,7 +16,24 @@ export type ProjetEnregistre = {
 
 const CLE = "anne-de-lys:projets";
 
-export function lireProjets(): ProjetEnregistre[] {
+// ——— Session ———
+let emailCache: Promise<string | null> | null = null;
+export function emailClient(forcer = false): Promise<string | null> {
+  if (!emailCache || forcer)
+    emailCache = fetch("/api/moi", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => (d.email as string | null) ?? null)
+      .catch(() => null);
+  return emailCache;
+}
+
+export async function seDeconnecter() {
+  await fetch("/api/auth/deconnexion", { method: "POST" });
+  emailCache = Promise.resolve(null);
+}
+
+// ——— Appareil ———
+function lireLocal(): ProjetEnregistre[] {
   try {
     const brut = window.localStorage.getItem(CLE);
     return brut ? (JSON.parse(brut) as ProjetEnregistre[]) : [];
@@ -23,8 +41,7 @@ export function lireProjets(): ProjetEnregistre[] {
     return [];
   }
 }
-
-function ecrire(projets: ProjetEnregistre[]) {
+function ecrireLocal(projets: ProjetEnregistre[]) {
   try {
     window.localStorage.setItem(CLE, JSON.stringify(projets));
     return true;
@@ -33,6 +50,7 @@ function ecrire(projets: ProjetEnregistre[]) {
   }
 }
 
+// ——— API publique ———
 export function titreProjet(etat: EtatMonLit) {
   const principaux = etat.lignes
     .filter((l) => ["matelas", "sommier", "pack"].includes(l.categorie))
@@ -41,18 +59,47 @@ export function titreProjet(etat: EtatMonLit) {
   return (principaux.length ? principaux.join(" + ") : "Mon lit") + dim;
 }
 
-export function enregistrerProjet(p: Omit<ProjetEnregistre, "enregistreLe" | "titre">) {
-  const projets = lireProjets().filter((x) => x.id !== p.id);
+export async function lireProjets(): Promise<ProjetEnregistre[]> {
+  if (await emailClient()) {
+    const r = await fetch("/api/projets", { cache: "no-store" });
+    if (r.ok) return ((await r.json()).projets as ProjetEnregistre[]) ?? [];
+  }
+  return lireLocal();
+}
+
+export async function lireProjet(id: string) {
+  return (await lireProjets()).find((p) => p.id === id) ?? lireLocal().find((p) => p.id === id);
+}
+
+export async function enregistrerProjet(p: Omit<ProjetEnregistre, "enregistreLe" | "titre">) {
   const complet: ProjetEnregistre = { ...p, titre: titreProjet(p.etat), enregistreLe: new Date().toISOString() };
-  return ecrire([complet, ...projets]) ? complet : null;
+  const localOk = ecrireLocal([complet, ...lireLocal().filter((x) => x.id !== p.id)]);
+  let enLigne = false;
+  if (await emailClient()) {
+    const r = await fetch("/api/projets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(complet),
+    }).catch(() => null);
+    enLigne = !!r?.ok;
+  }
+  return localOk || enLigne ? { projet: complet, enLigne } : null;
 }
 
-export function lireProjet(id: string) {
-  return lireProjets().find((p) => p.id === id);
+export async function supprimerProjet(id: string) {
+  ecrireLocal(lireLocal().filter((p) => p.id !== id));
+  if (await emailClient()) await fetch(`/api/projets?id=${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
-export function supprimerProjet(id: string) {
-  ecrire(lireProjets().filter((p) => p.id !== id));
+// À la connexion : les projets enregistrés sur l'appareil rejoignent le compte.
+export async function synchroniserAppareil() {
+  const locaux = lireLocal();
+  if (!locaux.length || !(await emailClient(true))) return;
+  await fetch("/api/projets", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(locaux),
+  }).catch(() => null);
 }
 
 export function nouvelId() {
