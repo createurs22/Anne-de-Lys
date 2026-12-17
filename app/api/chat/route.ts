@@ -96,7 +96,7 @@ export async function POST(req: Request) {
       stream: result.stream,
       onError: (e) => {
         console.error("[anne] erreur", e);
-        return e instanceof Error ? e.message : String(e);
+        return "Anne est momentanément indisponible.";
       },
     }),
   });

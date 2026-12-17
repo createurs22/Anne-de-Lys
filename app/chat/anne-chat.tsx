@@ -190,7 +190,6 @@ export function AnneChat({ premierMessage }: { premierMessage?: string }) {
                     réessayez
                   </button>
                   .
-                  <span className="mt-1 block text-xs text-muted-foreground">{error.message}</span>
                 </div>
               )}
             </div>
