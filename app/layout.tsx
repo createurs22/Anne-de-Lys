@@ -2,20 +2,17 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 
-const lora = localFont({
+const cormorant = localFont({
   src: [
-    { path: "./fonts/Lora-Variable.ttf", style: "normal" },
-    { path: "./fonts/Lora-Italic-Variable.ttf", style: "italic" },
+    { path: "./fonts/cormorant-garamond-latin-wght-normal.woff2", weight: "300 700", style: "normal" },
+    { path: "./fonts/cormorant-garamond-latin-wght-italic.woff2", weight: "300 700", style: "italic" },
   ],
-  variable: "--font-lora",
+  variable: "--font-cormorant",
 });
 
-const poppins = localFont({
-  src: [
-    { path: "./fonts/Poppins-Regular.ttf", weight: "400", style: "normal" },
-    { path: "./fonts/Poppins-Medium.ttf", weight: "500", style: "normal" },
-  ],
-  variable: "--font-poppins",
+const jost = localFont({
+  src: [{ path: "./fonts/jost-latin-wght-normal.woff2", weight: "100 900", style: "normal" }],
+  variable: "--font-jost",
 });
 
 export const metadata: Metadata = {
@@ -28,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="fr"
-      className={`${lora.variable} ${poppins.variable} h-full antialiased`}
+      className={`${cormorant.variable} ${jost.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

@@ -16,7 +16,7 @@ async function FirstMessage({ searchParams }: { searchParams: PageProps<"/chat">
 export default function ChatPage({ searchParams }: PageProps<"/chat">) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <p className="text-xs font-medium uppercase tracking-[0.18em] text-gold">
+      <p className="text-xs font-medium uppercase tracking-[0.18em] text-gold-deep">
         Anne de Lys · conseillère literie IA
       </p>
       <h1 className="font-serif text-4xl text-navy">Le chat arrive bientôt.</h1>

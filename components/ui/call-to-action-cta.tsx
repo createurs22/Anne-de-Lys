@@ -96,7 +96,7 @@ const CtaCard = React.forwardRef<HTMLDivElement, CtaCardProps>(
           <div className="flex flex-col items-start text-left">
             {eyebrow && (
               <motion.span
-                className="mb-4 text-xs font-medium uppercase tracking-[0.18em] text-[#A68234]"
+                className="mb-4 text-xs font-medium uppercase tracking-[0.18em] text-gold-deep"
                 variants={itemVariants}
               >
                 {eyebrow}
@@ -104,19 +104,19 @@ const CtaCard = React.forwardRef<HTMLDivElement, CtaCardProps>(
             )}
 
             <motion.h2
-              className="font-serif text-3xl font-medium leading-tight md:text-4xl lg:text-5xl"
+              className="font-serif text-4xl font-medium leading-[1.1] md:text-5xl lg:text-6xl"
               variants={itemVariants}
             >
               {title}
               {titleAccent && (
-                <span className="mt-1 block italic text-[#A68234]">
+                <span className="mt-1 block italic text-gold">
                   {titleAccent}
                 </span>
               )}
             </motion.h2>
 
             <motion.p
-              className="mt-5 max-w-md text-base text-neutral-600 md:text-lg"
+              className="mt-5 max-w-md text-base text-graphite md:text-lg"
               variants={itemVariants}
             >
               {description}
@@ -133,12 +133,12 @@ const CtaCard = React.forwardRef<HTMLDivElement, CtaCardProps>(
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 aria-label={inputPlaceholder}
-                className="h-12 flex-grow rounded-full border-[#D9D2C3] bg-white px-5 text-[#162442] placeholder:text-neutral-400 focus-visible:ring-[#A68234]"
+                className="h-12 flex-grow rounded-full border-input bg-white px-5 text-navy placeholder:text-neutral-400 focus-visible:ring-gold"
               />
               <Button
                 type="submit"
                 size="lg"
-                className="h-12 rounded-full bg-[#162442] px-6 text-[#F8F5EE] hover:bg-[#22355E]"
+                className="h-12 rounded-full bg-navy px-6 text-ivory hover:bg-[#22355E]"
               >
                 {buttonText}
                 <ArrowRight className="ml-2 h-4 w-4" />
@@ -147,7 +147,7 @@ const CtaCard = React.forwardRef<HTMLDivElement, CtaCardProps>(
 
             {footnote && (
               <motion.p
-                className="mt-4 text-sm text-neutral-500"
+                className="mt-4 text-sm text-graphite"
                 variants={itemVariants}
               >
                 {footnote}

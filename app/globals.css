@@ -1,7 +1,10 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Charte Anne de Lys : ivoire, bleu nuit, or */
+/* Charte Anne de Lys : bleu nuit, or, ivoire.
+   Or (#a68234) : grands titres et décor uniquement (contraste 3,3:1).
+   Or profond (#7a5c1e) : petit texte doré (5,7:1).
+   Titres : Cormorant Garamond (24 px minimum). Texte : Jost. */
 :root {
   --radius: 0.625rem;
   --background: #ffffff;
@@ -9,6 +12,9 @@
   --ivory: #f8f5ee;
   --navy: #162442;
   --gold: #a68234;
+  --gold-deep: #7a5c1e;
+  --linen: #e1dcd2;
+  --graphite: #525252;
   --primary: #162442;
   --primary-foreground: #f8f5ee;
   --secondary: #f8f5ee;
@@ -29,6 +35,9 @@
   --color-ivory: var(--ivory);
   --color-navy: var(--navy);
   --color-gold: var(--gold);
+  --color-gold-deep: var(--gold-deep);
+  --color-linen: var(--linen);
+  --color-graphite: var(--graphite);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -45,8 +54,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-sans: var(--font-poppins);
-  --font-serif: var(--font-lora);
+  --font-sans: var(--font-jost);
+  --font-serif: var(--font-cormorant);
 }
 
 @layer base {

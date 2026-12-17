@@ -7,7 +7,7 @@ export default function Home() {
       <header className="flex h-[70px] items-center justify-between border-b border-border bg-ivory px-6 md:px-14">
         <Link href="/" className="flex items-baseline gap-3">
           <span className="font-serif text-2xl text-navy md:text-[28px]">Anne de Lys</span>
-          <span className="hidden text-[11px] font-medium tracking-[0.12em] text-gold sm:inline">
+          <span className="hidden text-[11px] font-medium tracking-[0.12em] text-gold-deep sm:inline">
             CONSEILLÈRE LITERIE
           </span>
         </Link>
