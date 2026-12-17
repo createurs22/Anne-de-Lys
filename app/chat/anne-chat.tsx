@@ -2,10 +2,12 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { ArrowUp, BedDouble, ChevronUp, X } from "lucide-react";
+import { ArrowUp, BedDouble, Check, ChevronUp, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EtatMonLit } from "@/lib/mon-lit";
 import { cn } from "@/lib/utils";
+import { enregistrerProjet, lireProjet, nouvelId } from "@/lib/projets";
 
 const SUGGESTIONS = [
   "Je veux la top qualité sans me ruiner",
@@ -77,10 +79,38 @@ function AvatarAnne({ taille = 36 }: { taille?: number }) {
   );
 }
 
-export function AnneChat({ premierMessage }: { premierMessage?: string }) {
+export function AnneChat({ premierMessage, projetId }: { premierMessage?: string; projetId?: string }) {
+  const [initial, setInitial] = useState<{ id: string; messages: UIMessage[] } | null>(null);
+  useEffect(() => {
+    const existant = projetId ? lireProjet(projetId) : undefined;
+    setInitial(existant ? { id: existant.id, messages: existant.messages } : { id: nouvelId(), messages: [] });
+  }, [projetId]);
+  if (!initial) return <div className="flex-1" />;
+  return (
+    <ChatAnne
+      key={initial.id}
+      projetId={initial.id}
+      messagesInitiaux={initial.messages}
+      premierMessage={initial.messages.length ? undefined : premierMessage}
+    />
+  );
+}
+
+function ChatAnne({
+  premierMessage,
+  projetId,
+  messagesInitiaux,
+}: {
+  premierMessage?: string;
+  projetId: string;
+  messagesInitiaux: UIMessage[];
+}) {
   const { messages, sendMessage, status, error, regenerate } = useChat({
+    id: projetId,
+    messages: messagesInitiaux,
     transport: new DefaultChatTransport({ api: "/api/chat" }),
   });
+  const [enregistre, setEnregistre] = useState<"non" | "ok" | "erreur">("non");
   const [saisie, setSaisie] = useState("");
   const [panneauOuvert, setPanneauOuvert] = useState(false);
   const finRef = useRef<HTMLDivElement>(null);
@@ -98,6 +128,9 @@ export function AnneChat({ premierMessage }: { premierMessage?: string }) {
   }, [messages, status]);
 
   const etat = useMemo(() => dernierEtat(messages), [messages]);
+  useEffect(() => {
+    setEnregistre((e) => (e === "ok" ? "non" : e));
+  }, [etat]);
   const total = (etat?.lignes ?? []).reduce((s, l) => s + l.prixUnitaire * (l.quantite ?? 1), 0);
   const occupe = status === "submitted" || status === "streaming";
 
@@ -272,7 +305,17 @@ export function AnneChat({ premierMessage }: { premierMessage?: string }) {
           panneauOuvert ? "fixed inset-0 z-50" : "hidden"
         )}
       >
-        <MonLit etat={etat} total={total} onFermer={() => setPanneauOuvert(false)} />
+        <MonLit
+          etat={etat}
+          total={total}
+          enregistre={enregistre}
+          onEnregistrer={() => {
+            if (!etat) return;
+            const ok = enregistrerProjet({ id: projetId, total, etat, messages });
+            setEnregistre(ok ? "ok" : "erreur");
+          }}
+          onFermer={() => setPanneauOuvert(false)}
+        />
       </aside>
     </div>
   );
@@ -290,7 +333,19 @@ const LIBELLES: Record<string, string> = {
 
 const ORDRE = ["matelas", "sommier", "surmatelas", "pieds", "tete_de_lit", "oreiller", "couette", "protection", "service"];
 
-function MonLit({ etat, total, onFermer }: { etat?: EtatMonLit; total: number; onFermer: () => void }) {
+function MonLit({
+  etat,
+  total,
+  enregistre,
+  onEnregistrer,
+  onFermer,
+}: {
+  etat?: EtatMonLit;
+  total: number;
+  enregistre: "non" | "ok" | "erreur";
+  onEnregistrer: () => void;
+  onFermer: () => void;
+}) {
   const profil = Object.entries(etat?.profil ?? {}).filter(([, v]) => v);
   const lignes = [...(etat?.lignes ?? [])].sort(
     (a, b) => ORDRE.indexOf(a.categorie) - ORDRE.indexOf(b.categorie)
@@ -376,9 +431,31 @@ function MonLit({ etat, total, onFermer }: { etat?: EtatMonLit; total: number; o
             <span className="font-serif text-3xl text-navy">{euros(total)}</span>
           </div>
           <p className="mb-4 text-xs text-muted-foreground">Éco-participation incluse · livraison au pied de l&apos;immeuble offerte</p>
-          <button className="w-full rounded-full bg-navy py-3 text-sm font-medium text-ivory hover:bg-[#22355E]">
-            Enregistrer mon projet
-          </button>
+          {enregistre === "ok" ? (
+            <div className="flex items-center justify-between rounded-full border border-linen bg-ivory px-5 py-3 text-sm">
+              <span className="flex items-center gap-2 text-navy">
+                <Check className="size-4 text-gold-deep" aria-hidden /> Projet enregistré
+              </span>
+              <Link href="/projets" className="text-navy underline underline-offset-4">
+                Mes projets
+              </Link>
+            </div>
+          ) : (
+            <button
+              onClick={onEnregistrer}
+              className="w-full rounded-full bg-navy py-3 text-sm font-medium text-ivory hover:bg-[#22355E]"
+            >
+              Enregistrer mon projet
+            </button>
+          )}
+          {enregistre === "erreur" && (
+            <p className="mt-2 text-xs text-destructive">
+              L&apos;enregistrement n&apos;a pas fonctionné sur ce navigateur (navigation privée ?).
+            </p>
+          )}
+          <p className="mt-2 text-center text-[11px] text-muted-foreground">
+            Enregistré sur cet appareil. Vous pourrez le commander à tout moment.
+          </p>
         </div>
       )}
     </div>
