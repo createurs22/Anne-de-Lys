@@ -92,6 +92,12 @@ export async function POST(req: Request) {
   });
 
   return createUIMessageStreamResponse({
-    stream: toUIMessageStream({ stream: result.stream }),
+    stream: toUIMessageStream({
+      stream: result.stream,
+      onError: (e) => {
+        console.error("[anne] erreur", e);
+        return e instanceof Error ? e.message : String(e);
+      },
+    }),
   });
 }
