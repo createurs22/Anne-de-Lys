@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const categorie = z.enum([
-  "matelas", "sommier", "surmatelas", "oreiller", "couette", "protection", "tete_de_lit", "pieds",
+  "matelas", "sommier", "surmatelas", "oreiller", "couette", "protection", "tete_de_lit", "pieds", "pack", "matelas_relaxation", "sommier_relaxation",
 ]);
 
 export const ligneMonLit = z.object({

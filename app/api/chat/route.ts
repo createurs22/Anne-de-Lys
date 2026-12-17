@@ -27,17 +27,21 @@ export async function POST(req: Request) {
     tools: {
       rechercher_produits: tool({
         description:
-          "Cherche des produits dans le catalogue d'Anne de Lys et renvoie leur prix TTC pour une dimension. À utiliser avant de citer un produit ou un prix.",
+          "Cherche dans le catalogue (référentiel Epeda et Drouault) et renvoie les prix TTC pour une dimension. À utiliser avant de citer un produit, une épaisseur ou un prix. Si la catégorie est inconnue, l'omettre et chercher par texte.",
         inputSchema: z.object({
-          categorie,
+          categorie: categorie.optional(),
           dimension: z.string().optional().describe("ex. 160x200, 140x190, 2x80x200 (sommiers jumelés), 65x65"),
           texte: z
             .string()
             .optional()
             .describe("Mots à chercher dans le confort, le nom ou la description, ex. « équilibré », « très ferme », « latex »"),
           budgetMax: z.number().optional(),
+          epaisseurMaxCm: z
+            .number()
+            .optional()
+            .describe("Épaisseur maximale, ex. 16 pour un sommier extra-plat ou semi-extra-plat, 23 pour un lit encastrable"),
         }),
-        execute: async ({ categorie, dimension, texte, budgetMax }) => {
+        execute: async ({ categorie, dimension, texte, budgetMax, epaisseurMaxCm }) => {
           const mots = (texte ?? "")
             .toLowerCase()
             .normalize("NFD")
@@ -45,10 +49,10 @@ export async function POST(req: Request) {
             .split(/[\s,]+/)
             .filter((m) => m.length > 2);
           const dim = dimension ? normaliserDimension(dimension) : undefined;
-          const resultats = CATALOGUE.filter((p) => p.categorie === categorie)
+          const resultats = CATALOGUE.filter((p) => !categorie || p.categorie === categorie)
             .map((p) => {
               const prix = prixPour(p, dim);
-              const corpus = `${p.nom} ${p.confort ?? ""} ${p.description} ${p.collection}`
+              const corpus = `${p.nom} ${p.marque} ${p.confort ?? ""} ${p.description ?? ""} ${p.collection} ${p.categorie}`
                 .toLowerCase()
                 .normalize("NFD")
                 .replace(/[\u0300-\u036f]/g, "");
@@ -56,6 +60,7 @@ export async function POST(req: Request) {
               return { p, prix, score };
             })
             .filter((r) => (mots.length ? r.score > 0 : true))
+            .filter((r) => (epaisseurMaxCm ? (r.p.epaisseurCm ?? 99) <= epaisseurMaxCm : true))
             .filter((r) => (budgetMax && r.prix !== undefined ? r.prix <= budgetMax * 1.25 : true))
             .sort((a, b) => b.score - a.score || (a.prix ?? 0) - (b.prix ?? 0))
             .slice(0, 8)
@@ -63,8 +68,11 @@ export async function POST(req: Request) {
               ref: p.ref,
               nom: p.nom,
               collection: `${p.marque} ${p.collection}`,
+              categorie: p.categorie,
               confort: p.confort,
+              epaisseurCm: p.epaisseurCm,
               fabriqueEnFrance: p.fabriqueEnFrance,
+              coloris: p.coloris.length ? `${p.coloris.length} coloris (ex. ${p.coloris.slice(0, 4).join(", ")})` : null,
               description: p.description,
               dimension: dim ?? null,
               prixTTC: prix ?? null,
@@ -72,8 +80,9 @@ export async function POST(req: Request) {
             }));
           return {
             resultats,
-            note:
-              "Prix de vente TTC, éco-participation incluse. Si prixTTC est null, la dimension n'existe pas pour ce produit : propose une dimension disponible.",
+            note: resultats.length
+              ? "Prix de vente TTC, éco-participation incluse. Si prixTTC est null, la dimension n'existe pas pour ce produit."
+              : "Aucun produit ne correspond dans le catalogue. Ne l'invente pas : dis-le en une phrase et propose le produit le plus proche (refais une recherche plus large).",
           };
         },
       }),
