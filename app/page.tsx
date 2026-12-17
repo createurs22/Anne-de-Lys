@@ -5,9 +5,10 @@ export default function Home() {
   return (
     <div className="flex min-h-full flex-1 flex-col bg-white">
       <header className="flex h-[70px] items-center justify-between border-b border-border bg-ivory px-6 md:px-14">
-        <Link href="/" className="flex items-baseline gap-3">
-          <span className="font-serif text-2xl text-navy md:text-[28px]">Anne de Lys</span>
-          <span className="hidden text-[11px] font-medium tracking-[0.12em] text-gold-deep sm:inline">
+        <Link href="/" className="flex items-center gap-4" aria-label="Anne de Lys, accueil">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/anne-de-lys-logotype.svg" alt="Anne de Lys" className="h-8 w-auto md:h-9" />
+          <span className="hidden text-[11px] font-medium tracking-[0.18em] text-gold-deep sm:inline">
             CONSEILLÈRE LITERIE
           </span>
         </Link>
