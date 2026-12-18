@@ -56,7 +56,7 @@ function CarteHotels({ marque, logo }: { marque: string; logo: string | null }) 
       <p className="font-serif text-[32px] leading-[1.05] text-navy">
         Près de 4 000 hôtels <i>lui font confiance</i>
       </p>
-      <p className="text-sm text-graphite">selon Epeda, en France et à l&apos;étranger, dont :</p>
+      <p className="text-sm text-graphite">selon Epeda, en France et à l&apos;étranger, dont&nbsp;:</p>
       <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 font-serif text-[24px] leading-tight text-navy">
         {["Sofitel", "Oetker Collection", "Accor", "Barrière"].map((h) => (
           <li key={h}>{h}</li>

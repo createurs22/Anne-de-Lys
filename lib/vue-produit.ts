@@ -24,8 +24,12 @@ export type VueProduit = {
 // Le garnissage en une phrase : « laine du Limousin… côté hiver, lin et chanvre de France côté été ».
 export function phraseGarnissage(g: VueProduit["garnissage"]) {
   if (!g) return null;
-  if (g.deuxFaces) return `${g.deuxFaces}, sur les deux faces`;
-  return [g.hiver && `${g.hiver} côté hiver`, g.ete && `${g.ete} côté été`].filter(Boolean).join(", ");
+  // « Laine du Limousin, Laine Mérinos d'Arles » → « laine du Limousin, laine Mérinos d'Arles » (noms communs en minuscules)
+  const doux = (t: string) => t.replace(/\b(Laine|Lin|Chanvre|Mousse|Fibres)\b/g, (m) => m.toLowerCase());
+  const phrase = g.deuxFaces
+    ? `${doux(g.deuxFaces)}, sur les deux faces`
+    : [g.hiver && `${doux(g.hiver)} côté hiver`, g.ete && `${doux(g.ete)} côté été`].filter(Boolean).join(", ");
+  return phrase.charAt(0).toUpperCase() + phrase.slice(1);
 }
 
 export const dimensionLisible = (d?: string | null) => (d ? d.replace(/x/g, " × ") : "");
