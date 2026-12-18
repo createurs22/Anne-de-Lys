@@ -108,6 +108,11 @@ for p in produits.values():
         p["epaisseurCm"] = EPAISSEUR_CATALOGUE[p["nom"]]
 
 res = sorted(produits.values(), key=lambda p: (p["categorie"], p["collection"], p["nom"]))
+
+# Photos (public/produits/) : voir scripts/photos_catalogue.py
+sys.path.insert(0, __import__("os").path.dirname(__file__))
+from photos_catalogue import ajouter_photos
+ajouter_photos(res)
 json.dump(res, open(out, "w"), ensure_ascii=False, indent=0)
 c = collections.Counter(p["categorie"] for p in res)
 print(len(res), dict(c))

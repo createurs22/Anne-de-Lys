@@ -29,9 +29,16 @@ export type Produit = {
   description: string | null;
   coloris: string[];
   prix: Record<string, number>; // « 160x200 », « 2x80x200 », « 65x65 », « 160 » (tête de lit), « unique »
+  photo?: string; // /produits/… (scripts/photos_catalogue.py)
+  photoCoupe?: string;
+  photoAmbiance?: string;
 };
 
 export const CATALOGUE = donnees as unknown as Produit[];
+
+export function produitParRef(ref: string): Produit | undefined {
+  return CATALOGUE.find((p) => p.ref === ref);
+}
 
 // Livraison et installation : voir lib/livraison.ts (grille au nombre de pièces, 18/12/2026).
 
