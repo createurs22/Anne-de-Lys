@@ -8,6 +8,7 @@ import type { EtatMonLit } from "@/lib/mon-lit";
 export type ProjetEnregistre = {
   id: string;
   titre: string;
+  nom?: string; // nom donné au lit par le client (« Le lit de Claire et Julien »)
   enregistreLe: string; // ISO
   total: number;
   etat: EtatMonLit;
@@ -72,7 +73,7 @@ export async function lireProjet(id: string) {
 }
 
 export async function enregistrerProjet(p: Omit<ProjetEnregistre, "enregistreLe" | "titre">) {
-  const complet: ProjetEnregistre = { ...p, titre: titreProjet(p.etat), enregistreLe: new Date().toISOString() };
+  const complet: ProjetEnregistre = { ...p, titre: p.nom || titreProjet(p.etat), enregistreLe: new Date().toISOString() };
   const localOk = ecrireLocal([complet, ...lireLocal().filter((x) => x.id !== p.id)]);
   let enLigne = false;
   if (await emailClient()) {

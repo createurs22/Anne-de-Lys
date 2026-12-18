@@ -2,12 +2,13 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { ArrowUp, BedDouble, Check, ChevronUp, X } from "lucide-react";
-import Link from "next/link";
+import { ArrowUp, BedDouble } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EtatMonLit } from "@/lib/mon-lit";
 import { cn } from "@/lib/utils";
-import { enregistrerProjet, lireProjet, nouvelId } from "@/lib/projets";
+import { emailClient, enregistrerProjet, lireProjet, nouvelId } from "@/lib/projets";
+import { totalMonLit } from "@/lib/mon-lit";
+import { PanneauMonLit, ResumeMonLit, type StatutEnregistrement } from "@/components/anne/mon-lit/panneau";
 import { AnneEcrit, AvatarAnne } from "@/components/anne/bulles";
 import { Puces, type Puce } from "@/components/anne/puces";
 
@@ -35,9 +36,6 @@ const estLeSoir = () => {
   const h = new Date().getHours();
   return h >= 20 || h < 5;
 };
-
-const euros = (n: number) =>
-  new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
 
 // Le dernier état de « Mon lit » envoyé par Anne.
 function dernierEtat(messages: UIMessage[]): EtatMonLit | undefined {
@@ -88,11 +86,13 @@ function Texte({ texte }: { texte: string }) {
 type Question = { question?: string; reponses?: { libelle?: string; detail?: string }[] };
 
 export function AnneChat({ premierMessage, projetId }: { premierMessage?: string; projetId?: string }) {
-  const [initial, setInitial] = useState<{ id: string; messages: UIMessage[] } | null>(null);
+  const [initial, setInitial] = useState<{ id: string; messages: UIMessage[]; nom?: string } | null>(null);
   useEffect(() => {
     let actif = true;
     (projetId ? lireProjet(projetId) : Promise.resolve(undefined)).then((existant) => {
-      if (actif) setInitial(existant ? { id: existant.id, messages: existant.messages } : { id: nouvelId(), messages: [] });
+      if (actif) setInitial(
+          existant ? { id: existant.id, messages: existant.messages, nom: existant.nom } : { id: nouvelId(), messages: [] }
+        );
     });
     return () => {
       actif = false;
@@ -104,6 +104,7 @@ export function AnneChat({ premierMessage, projetId }: { premierMessage?: string
       key={initial.id}
       projetId={initial.id}
       messagesInitiaux={initial.messages}
+      nomInitial={initial.nom}
       premierMessage={initial.messages.length ? undefined : premierMessage}
     />
   );
@@ -113,17 +114,24 @@ function ChatAnne({
   premierMessage,
   projetId,
   messagesInitiaux,
+  nomInitial,
 }: {
   premierMessage?: string;
   projetId: string;
   messagesInitiaux: UIMessage[];
+  nomInitial?: string;
 }) {
   const { messages, sendMessage, status, error, regenerate } = useChat({
     id: projetId,
     messages: messagesInitiaux,
     transport: new DefaultChatTransport({ api: "/api/chat" }),
   });
-  const [sauvegarde, setSauvegarde] = useState<{ pour?: unknown; statut: "non" | "ok" | "local" | "erreur" }>({ statut: "non" });
+  const [sauvegarde, setSauvegarde] = useState<{ pour?: unknown; statut: StatutEnregistrement }>({ statut: "non" });
+  const [nomLit, setNomLit] = useState(nomInitial ?? "");
+  const [connecte, setConnecte] = useState(false);
+  useEffect(() => {
+    emailClient().then((e) => setConnecte(!!e));
+  }, []);
   const [saisie, setSaisie] = useState("");
   const [panneauOuvert, setPanneauOuvert] = useState(false);
   const finRef = useRef<HTMLDivElement>(null);
@@ -147,7 +155,7 @@ function ChatAnne({
   const etat = useMemo(() => dernierEtat(messages), [messages]);
   // Le statut « enregistré » ne vaut que pour l'état du lit au moment de l'enregistrement.
   const enregistre = sauvegarde.pour === etat || sauvegarde.statut === "erreur" ? sauvegarde.statut : "non";
-  const total = (etat?.lignes ?? []).reduce((s, l) => s + l.prixUnitaire * (l.quantite ?? 1), 0);
+  const total = totalMonLit(etat);
   const occupe = status === "submitted" || status === "streaming";
 
   const envoyer = (texte: string) => {
@@ -326,195 +334,40 @@ function ChatAnne({
           </div>
         </div>
 
-        {/* Bouton « Mon lit » sur mobile */}
-        <button
-          onClick={() => setPanneauOuvert(true)}
-          className="flex items-center justify-between border-t border-border bg-ivory px-5 py-3 text-sm text-navy lg:hidden"
-        >
-          <span className="flex items-center gap-2 font-medium">
-            <BedDouble className="size-4" aria-hidden /> Mon lit
-            {etat?.lignes?.length ? ` · ${etat.lignes.length} article${etat.lignes.length > 1 ? "s" : ""}` : ""}
-          </span>
-          <span className="flex items-center gap-2">
-            {total > 0 && euros(total)}
-            <ChevronUp className="size-4" aria-hidden />
-          </span>
-        </button>
+        {/* Résumé collant de « Mon lit » sur mobile */}
+        <ResumeMonLit etat={etat} total={total} onOuvrir={() => setPanneauOuvert(true)} />
       </section>
 
-      {/* Panneau « Mon lit » */}
+      {/* Panneau « Mon lit » : colonne fixe sur ordinateur, panneau qui monte depuis le bas sur mobile */}
+      {panneauOuvert && (
+        <button
+          aria-label="Fermer « Mon lit »"
+          onClick={() => setPanneauOuvert(false)}
+          className="fixed inset-0 z-40 bg-navy/30 lg:hidden"
+        />
+      )}
       <aside
         className={cn(
-          "flex w-full flex-col border-l border-border bg-ivory lg:static lg:flex lg:w-[380px] xl:w-[420px]",
-          panneauOuvert ? "fixed inset-0 z-50" : "hidden"
+          "flex-col border-l border-border bg-ivory lg:static lg:flex lg:w-[380px] xl:w-[420px]",
+          panneauOuvert ? "adl-monte fixed inset-x-0 bottom-0 top-12 z-50 flex rounded-t-[20px] lg:rounded-none" : "hidden"
         )}
       >
-        <MonLit
+        <PanneauMonLit
           etat={etat}
+          nom={nomLit}
+          onRenommer={(n) => setNomLit(n)}
           total={total}
           enregistre={enregistre}
+          connecte={connecte}
+          retour={`/chat?projet=${projetId}`}
           onEnregistrer={async () => {
             if (!etat) return;
-            const r = await enregistrerProjet({ id: projetId, total, etat, messages });
+            const r = await enregistrerProjet({ id: projetId, total, etat, messages, nom: nomLit || undefined });
             setSauvegarde({ pour: etat, statut: !r ? "erreur" : r.enLigne ? "ok" : "local" });
           }}
           onFermer={() => setPanneauOuvert(false)}
         />
       </aside>
-    </div>
-  );
-}
-
-const LIBELLES: Record<string, string> = {
-  probleme: "Ce qui ne va pas",
-  dormeurs: "Qui dort",
-  dimension: "Dimension",
-  confort: "Confort",
-  position: "Position",
-  budget: "Budget",
-  acces: "Accès",
-  logement: "Logement",
-  chambres: "Chambres",
-  chambre: "Cette chambre",
-};
-
-const ORDRE = ["matelas", "sommier", "surmatelas", "pieds", "tete_de_lit", "oreiller", "couette", "protection", "service"];
-
-function MonLit({
-  etat,
-  total,
-  enregistre,
-  onEnregistrer,
-  onFermer,
-}: {
-  etat?: EtatMonLit;
-  total: number;
-  enregistre: "non" | "ok" | "local" | "erreur";
-  onEnregistrer: () => void;
-  onFermer: () => void;
-}) {
-  const profil = Object.entries(etat?.profil ?? {}).filter(([, v]) => v);
-  const lignes = [...(etat?.lignes ?? [])].sort(
-    (a, b) => ORDRE.indexOf(a.categorie) - ORDRE.indexOf(b.categorie)
-  );
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center justify-between border-b border-linen px-6 py-5">
-        <div>
-          <p className="font-serif text-3xl leading-none text-navy">Mon lit</p>
-          <p className="mt-1.5 text-[11px] font-medium tracking-[0.16em] text-gold-deep">
-            VOTRE PROJET, CONSTRUIT AVEC ANNE
-          </p>
-        </div>
-        <button onClick={onFermer} aria-label="Fermer" className="text-navy lg:hidden">
-          <X className="size-5" />
-        </button>
-      </div>
-
-      <div className="flex-1 overflow-y-auto px-6 py-5">
-        {!etat && (
-          <div className="mt-10 text-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/anne-de-lys-embleme-or.svg" alt="" className="mx-auto mb-5 size-20 opacity-70" />
-            <p className="font-serif text-xl text-navy">Votre lit se dessine ici.</p>
-            <p className="mx-auto mt-2 max-w-[260px] text-sm text-graphite">
-              Au fil de la conversation, Anne y note ce qu&apos;elle comprend de vous et les produits retenus.
-            </p>
-          </div>
-        )}
-
-        {profil.length > 0 && (
-          <div className="mb-6">
-            <p className="mb-2 text-[11px] font-medium tracking-[0.16em] text-gold-deep">CE QU&apos;ANNE A COMPRIS</p>
-            <dl className="space-y-1.5 text-sm">
-              {profil.map(([k, v]) => (
-                <div key={k} className="flex gap-2">
-                  <dt className="w-32 shrink-0 text-muted-foreground">{LIBELLES[k] ?? k}</dt>
-                  <dd className="text-navy">{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        )}
-
-        {lignes.length > 0 && (
-          <div>
-            <p className="mb-2 text-[11px] font-medium tracking-[0.16em] text-gold-deep">VOTRE SÉLECTION</p>
-            <ul className="divide-y divide-linen">
-              {lignes.map((l, i) => (
-                <li key={`${l.ref}-${i}`} className="py-3">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <p className="font-medium text-navy">
-                      {l.quantite > 1 ? `${l.quantite} × ` : ""}
-                      {l.nom}
-                    </p>
-                    <p className="shrink-0 text-navy">{l.prixUnitaire === 0 ? "Offert" : euros(l.prixUnitaire * l.quantite)}</p>
-                  </div>
-                  {l.dimension && <p className="text-xs text-muted-foreground">{l.dimension.replace(/x/g, " × ")} cm</p>}
-                  <p className="mt-1 text-sm leading-snug text-graphite">{l.pourquoi}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {etat?.aVerifier && etat.aVerifier.length > 0 && (
-          <div className="mt-6 rounded-xl border border-linen bg-white px-4 py-3">
-            <p className="mb-1.5 text-[11px] font-medium tracking-[0.16em] text-gold-deep">À VÉRIFIER AVANT DE COMMANDER</p>
-            <ul className="list-disc space-y-1 pl-4 text-sm text-graphite">
-              {etat.aVerifier.map((v) => (
-                <li key={v}>{v}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-
-      {lignes.length > 0 && (
-        <div className="border-t border-linen bg-white px-6 py-5">
-          <div className="mb-1 flex items-baseline justify-between">
-            <span className="text-sm text-graphite">Total TTC</span>
-            <span className="font-serif text-3xl text-navy">{euros(total)}</span>
-          </div>
-          <p className="mb-4 text-xs text-muted-foreground">Éco-participation incluse · livraison au pied de l&apos;immeuble offerte</p>
-          {enregistre === "ok" || enregistre === "local" ? (
-            <div className="flex items-center justify-between rounded-full border border-linen bg-ivory px-5 py-3 text-sm">
-              <span className="flex items-center gap-2 text-navy">
-                <Check className="size-4 text-gold-deep" aria-hidden /> Projet enregistré
-              </span>
-              <Link href="/projets" className="text-navy underline underline-offset-4">
-                Mes projets
-              </Link>
-            </div>
-          ) : (
-            <button
-              onClick={onEnregistrer}
-              className="w-full rounded-full bg-navy py-3 text-sm font-medium text-ivory hover:bg-[#22355E]"
-            >
-              Enregistrer mon projet
-            </button>
-          )}
-          {enregistre === "erreur" && (
-            <p className="mt-2 text-xs text-destructive">
-              L&apos;enregistrement n&apos;a pas fonctionné sur ce navigateur (navigation privée ?).
-            </p>
-          )}
-          {enregistre === "local" ? (
-            <p className="mt-2 text-center text-[11px] text-muted-foreground">
-              Enregistré sur cet appareil.{" "}
-              <Link href={`/login?retour=${encodeURIComponent("/projets")}`} className="underline underline-offset-2">
-                Connectez-vous
-              </Link>{" "}
-              pour le retrouver partout.
-            </p>
-          ) : (
-            <p className="mt-2 text-center text-[11px] text-muted-foreground">
-              Vous pourrez le reprendre et le commander à tout moment.
-            </p>
-          )}
-        </div>
-      )}
     </div>
   );
 }

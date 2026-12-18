@@ -12,6 +12,10 @@ export const ligneMonLit = z.object({
   quantite: z.number().int().min(1).default(1),
   prixUnitaire: z.number().describe("Prix TTC unitaire renvoyé par rechercher_produits"),
   pourquoi: z.string().describe("En une phrase, pourquoi ce produit répond au problème du client"),
+  choisi: z
+    .boolean()
+    .optional()
+    .describe("Matelas : true SEULEMENT après le clic « C'est celui-là » du client. Avant, le matelas reste une piste."),
 });
 
 export const etatMonLit = z.object({
@@ -34,3 +38,12 @@ export const etatMonLit = z.object({
 });
 
 export type EtatMonLit = z.infer<typeof etatMonLit>;
+
+export type LigneMonLit = z.infer<typeof ligneMonLit>;
+
+// Un matelas n'entre dans le lit qu'au clic du client (« C'est celui-là ») : avant, c'est une piste.
+export const estPiste = (l: LigneMonLit) => l.categorie === "matelas" && !l.choisi;
+
+export function totalMonLit(etat?: EtatMonLit) {
+  return (etat?.lignes ?? []).filter((l) => !estPiste(l)).reduce((s, l) => s + l.prixUnitaire * (l.quantite ?? 1), 0);
+}
