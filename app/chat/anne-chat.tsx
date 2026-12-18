@@ -7,8 +7,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { EtatMonLit } from "@/lib/mon-lit";
 import { cn } from "@/lib/utils";
 import { emailClient, enregistrerProjet, lireProjet, nouvelId } from "@/lib/projets";
-import { totalMonLit } from "@/lib/mon-lit";
-import { PanneauMonLit, ResumeMonLit, type StatutEnregistrement } from "@/components/anne/mon-lit/panneau";
+import { estPiste, totalMonLit } from "@/lib/mon-lit";
+import { GarderMonLit, PanneauMonLit, ResumeMonLit, type StatutEnregistrement } from "@/components/anne/mon-lit/panneau";
 import { AnneEcrit, AvatarAnne } from "@/components/anne/bulles";
 import { Puces, type Puce } from "@/components/anne/puces";
 import { InvitationConjoint } from "@/components/anne/conjoint/invitation";
@@ -214,8 +214,26 @@ function ChatAnne({
     setPrecision(false);
   };
 
+  const garderLeLit = async () => {
+    if (!etat) return;
+    const r = await enregistrerProjet({ id: projetId, total, etat, messages, nom: nomLit || undefined });
+    setSauvegarde({ pour: etat, statut: !r ? "erreur" : r.enLigne ? "ok" : "local" });
+  };
+  // « Je vous garde votre lit ? » n'apparaît dans le chat qu'à deux moments : juste après le premier
+  // « C'est celui-là » (un lit vient d'être choisi) et quand Anne l'appelle parce que le client va réfléchir.
+  const litChoisi = (etat?.lignes ?? []).some((l) => l.categorie !== "service" && !estPiste(l));
+  const indexPremierChoix = messages.findIndex(
+    (m) => m.role === "user" && m.parts.some((pt) => pt.type === "text" && /^c'est celui-là/i.test(pt.text))
+  );
+  const carteGarder = (
+    <GarderMonLit connecte={connecte} enregistre={enregistre} onEnregistrer={garderLeLit} retour={`/chat?projet=${projetId}`} />
+  );
+
   // « Anne retient : … » : ce qu'Anne a retenu de la réponse du client (champ retient de mettre_a_jour_mon_lit).
+  // Pendant les questions (avant la présentation), seul le badge « Mon lit mis à jour » s'affiche (18/12 au soir).
+  const indexPresentation = messages.findIndex((m) => contientPresentation(m));
   const retenuApres = (idx: number) => {
+    if (indexPresentation < 0 || idx < indexPresentation) return null;
     const suivant = messages[idx + 1];
     if (!suivant || suivant.role !== "assistant") return null;
     for (const pt of suivant.parts) {
@@ -348,6 +366,7 @@ function ChatAnne({
                             />
                           );
                         }
+                        if (p.type === "tool-proposer_garder_lit") return litChoisi ? <div key={i} className="my-2">{carteGarder}</div> : null;
                         if (p.type === "tool-envoyer_recapitulatif")
                           return <EnvoiRecap key={i} etat={etat} nom={nomLit || undefined} />;
                         if (p.type === "tool-inviter_conjoint" && INVITATION_CONJOINT)
@@ -376,6 +395,7 @@ function ChatAnne({
                           );
                         return null;
                       })}
+                      {idx === indexPremierChoix + 1 && litChoisi && <div className="my-2">{carteGarder}</div>}
                     </div>
                   </div>
                 )
@@ -506,19 +526,8 @@ function ChatAnne({
           enregistre={enregistre}
           connecte={connecte}
           retour={`/chat?projet=${projetId}`}
-          onEnregistrer={async () => {
-            if (!etat) return;
-            const r = await enregistrerProjet({ id: projetId, total, etat, messages, nom: nomLit || undefined });
-            setSauvegarde({ pour: etat, statut: !r ? "erreur" : r.enLigne ? "ok" : "local" });
-          }}
+          onEnregistrer={garderLeLit}
           onFermer={() => setPanneauOuvert(false)}
-          onChoisirLigne={(l) => {
-            setPanneauOuvert(false);
-            const quoi = { matelas: "le matelas", sommier: "le sommier", pieds: "les pieds", tete_de_lit: "la tête de lit", protection: "la protection" }[
-              l.categorie as string
-            ];
-            envoyer(`C'est celui-là : ${quoi ? `${quoi} ` : ""}${l.nom}.`);
-          }}
         />
       </aside>
     </div>

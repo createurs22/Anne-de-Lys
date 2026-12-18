@@ -12,7 +12,7 @@ export const COUCHES = [
 
 export type CleCouche = (typeof COUCHES)[number]["cle"];
 
-export function SchemaCouches({ presentes, pisteMatelas }: { presentes: Set<CleCouche>; pisteMatelas: boolean }) {
+export function SchemaCouches({ presentes }: { presentes: Set<CleCouche> }) {
   const n = COUCHES.filter((c) => presentes.has(c.cle)).length;
   return (
     <div className="flex flex-col gap-3.5 rounded-[20px] border border-linen bg-white px-[18px] pb-4 pt-5">
@@ -23,14 +23,11 @@ export function SchemaCouches({ presentes, pisteMatelas }: { presentes: Set<CleC
         {presentes.has("protection") && (
           <div className="adl-pose absolute bottom-[84px] left-[34px] right-2 h-1 rounded-sm bg-gold-light" />
         )}
-        {presentes.has("matelas") ? (
+        {presentes.has("matelas") && (
           <div className="adl-pose absolute bottom-[50px] left-[34px] right-2 h-[34px] rounded-lg border border-input bg-ivory" />
-        ) : (
-          pisteMatelas && (
-            <div className="absolute bottom-[50px] left-[34px] right-2 flex h-[34px] items-center justify-center rounded-lg border border-dashed border-gold text-[11px] tracking-[0.18em] text-gold-deep">
-              À VOUS DE CHOISIR
-            </div>
-          )
+        )}
+        {presentes.size === 0 && (
+          <p className="absolute inset-0 flex items-center justify-center font-serif text-[24px] text-navy/70">Votre lit se dessine ici</p>
         )}
         {presentes.has("sommier") && <div className="adl-pose absolute bottom-7 left-[34px] right-2 h-[22px] rounded-[3px] bg-navy" />}
         {presentes.has("pieds") && (

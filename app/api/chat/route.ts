@@ -230,6 +230,12 @@ export async function POST(req: Request) {
           };
         },
       }),
+      proposer_garder_lit: tool({
+        description:
+          "Affiche « Je vous garde votre lit ? » (e-mail pour retrouver son lit). Seulement quand le client dit qu'il va réfléchir et qu'il a déjà choisi au moins un produit. Jamais pendant les questions.",
+        inputSchema: z.object({}),
+        execute: async () => ({ ok: true }),
+      }),
       envoyer_recapitulatif: tool({
         description:
           "Affiche le bouton d'envoi du récapitulatif de « Mon lit » (lien en lecture seule, valable 30 jours) que le client transmet lui-même, par exemple à son conjoint. À appeler quand il doit en parler à quelqu'un ou demande le récapitulatif, après ta phrase courte.",

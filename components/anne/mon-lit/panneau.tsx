@@ -63,10 +63,9 @@ function ficheMatelas(v: VueProduit): { k: string; v: string }[] {
   ].filter((x): x is { k: string; v: string } => !!x.v);
 }
 
-function CarteLigne({ ligne, onChoisir }: { ligne: LigneMonLit; onChoisir?: (l: LigneMonLit) => void }) {
+function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
   const [ouvert, setOuvert] = useState(false);
   const [vue, setVue] = useState<VueProduit | null>(null);
-  const piste = estPiste(ligne);
   const ouvrable = ligne.categorie === "matelas";
 
   useEffect(() => {
@@ -84,7 +83,6 @@ function CarteLigne({ ligne, onChoisir }: { ligne: LigneMonLit; onChoisir?: (l: 
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-[11px] font-medium tracking-[0.16em] text-gold-deep">
           {(ETIQUETTE[ligne.categorie] ?? ligne.categorie).toUpperCase()}
-          {piste && <span className="block tracking-normal text-graphite normal-case">Première piste d&apos;Anne · pas encore choisi</span>}
         </span>
         <span className="text-[15px] font-medium text-navy">
           {ligne.quantite > 1 ? `${ligne.quantite} × ` : ""}
@@ -92,7 +90,7 @@ function CarteLigne({ ligne, onChoisir }: { ligne: LigneMonLit; onChoisir?: (l: 
         </span>
         {ligne.dimension && <span className="text-xs text-graphite">{dimensionLisible(ligne.dimension)} cm</span>}
       </span>
-      <span className={cn("whitespace-nowrap", piste ? "text-sm text-graphite" : "text-[15px] font-medium text-navy")}>{prix}</span>
+      <span className="whitespace-nowrap text-[15px] font-medium text-navy">{prix}</span>
     </>
   );
 
@@ -100,7 +98,7 @@ function CarteLigne({ ligne, onChoisir }: { ligne: LigneMonLit; onChoisir?: (l: 
     <li
       className={cn(
         "adl-pose overflow-hidden rounded-2xl bg-white",
-        piste ? "border border-dashed border-gold" : "border border-linen"
+        "border border-linen"
       )}
     >
       {ouvrable ? (
@@ -131,22 +129,12 @@ function CarteLigne({ ligne, onChoisir }: { ligne: LigneMonLit; onChoisir?: (l: 
       {!ouvrable && ligne.categorie !== "service" && ligne.pourquoi && (
         <p className="-mt-1 px-4 pb-3 text-sm leading-snug text-graphite">{ligne.pourquoi}</p>
       )}
-      {piste && onChoisir && (
-        <div className="px-4 pb-3">
-          <button
-            onClick={() => onChoisir(ligne)}
-            className="min-h-11 rounded-full border border-gold px-4 text-sm text-navy hover:bg-ivory"
-          >
-            C&apos;est celui-là
-          </button>
-        </div>
-      )}
     </li>
   );
 }
 
 // « Je vous garde votre lit ? » : e-mail → lien de connexion (existant), qui rattache le lit au compte.
-function GarderMonLit({
+export function GarderMonLit({
   connecte,
   enregistre,
   onEnregistrer,
@@ -249,7 +237,6 @@ export function PanneauMonLit({
   retour,
   onEnregistrer,
   onFermer,
-  onChoisirLigne,
 }: {
   etat?: EtatMonLit;
   nom?: string;
@@ -260,17 +247,18 @@ export function PanneauMonLit({
   retour: string;
   onEnregistrer: () => Promise<void>;
   onFermer: () => void;
-  onChoisirLigne?: (l: LigneMonLit) => void;
 }) {
   const [edition, setEdition] = useState(false);
   const titre = nom || nomParDefaut(etat);
-  const lignes = [...(etat?.lignes ?? [])].sort((a, b) => ORDRE.indexOf(a.categorie) - ORDRE.indexOf(b.categorie));
+  // Vite pour les questions, lentement pour la révélation (18/12/2026 au soir) : « Mon lit » ne montre
+  // que ce que le client a choisi. Une ligne non choisie (ancienne « piste ») n'est jamais affichée.
+  const lignes = [...(etat?.lignes ?? [])]
+    .filter((l) => !estPiste(l))
+    .sort((a, b) => ORDRE.indexOf(a.categorie) - ORDRE.indexOf(b.categorie));
+  const produitsChoisis = lignes.some((l) => l.categorie !== "service");
   const presentes = new Set<CleCouche>(
-    lignes
-      .filter((l) => !estPiste(l))
-      .flatMap((l) => (l.categorie === "pack" ? ["matelas", "sommier"] : [l.categorie])) as CleCouche[]
+    lignes.flatMap((l) => (l.categorie === "pack" ? ["matelas", "sommier"] : [l.categorie])) as CleCouche[]
   );
-  const pisteMatelas = lignes.some((l) => estPiste(l) && l.categorie === "matelas");
   const profil = Object.entries(etat?.profil ?? {}).filter(([, v]) => v);
   const sousTitre = sousTitreLit(etat);
 
@@ -341,30 +329,28 @@ export function PanneauMonLit({
           </div>
         ) : (
           <div className="flex flex-col gap-[18px]">
-            <SchemaCouches presentes={presentes} pisteMatelas={pisteMatelas} />
-
-            {lignes.length > 0 && (
-              <ul className="flex flex-col gap-2">
-                {lignes.map((l, i) => (
-                  <CarteLigne key={`${l.ref}-${l.choisi ? "c" : "p"}-${i}`} ligne={l} onChoisir={onChoisirLigne} />
-                ))}
-              </ul>
-            )}
-
             {profil.length > 0 && (
-              <details className="rounded-2xl border border-linen bg-white px-4 py-3">
-                <summary className="cursor-pointer text-[11px] font-medium tracking-[0.16em] text-gold-deep">
-                  ANNE RETIENT
-                </summary>
-                <dl className="mt-3 space-y-1.5 text-sm">
+              <section className="rounded-2xl border border-linen bg-white px-4 py-3">
+                <p className="text-[11px] font-medium tracking-[0.16em] text-gold-deep">VOTRE PROFIL</p>
+                <dl className="mt-2 space-y-1.5 text-sm">
                   {profil.map(([k, v]) => (
-                    <div key={k} className="flex gap-2">
+                    <div key={k} className="adl-entree flex gap-2">
                       <dt className="w-32 shrink-0 text-graphite">{LIBELLES_PROFIL[k] ?? k}</dt>
                       <dd className="text-navy">{v}</dd>
                     </div>
                   ))}
                 </dl>
-              </details>
+              </section>
+            )}
+
+            <SchemaCouches presentes={presentes} />
+
+            {lignes.length > 0 && (
+              <ul className="flex flex-col gap-2">
+                {lignes.map((l, i) => (
+                  <CarteLigne key={`${l.ref}-${i}`} ligne={l} />
+                ))}
+              </ul>
             )}
 
             {etat.aVerifier && etat.aVerifier.length > 0 && (
@@ -386,12 +372,11 @@ export function PanneauMonLit({
                 </div>
                 <p className="text-xs text-graphite">
                   Prix TTC, éco-participation incluse. 100 nuits pour l&apos;adopter.
-                  {pisteMatelas && " Les pistes d'Anne s'ajoutent au total quand vous les choisissez."}
                 </p>
               </div>
             )}
 
-            {lignes.length > 0 && (
+            {produitsChoisis && (
               <GarderMonLit connecte={connecte} enregistre={enregistre} onEnregistrer={onEnregistrer} retour={retour} />
             )}
             {enregistre === "local" && (
@@ -409,10 +394,9 @@ export function PanneauMonLit({
   );
 }
 
-// Résumé collant en bas de l'écran (mobile) : « Mon lit · première piste · Bassinot · Suite 2×80 — 3 305 € ».
+// Résumé collant en bas de l'écran (mobile) : « Mon lit · Bassinot · Suite 2×80 — 3 305 € », seulement ce qui est choisi.
 export function ResumeMonLit({ etat, total, onOuvrir }: { etat?: EtatMonLit; total: number; onOuvrir: () => void }) {
-  const lignes = (etat?.lignes ?? []).filter((l) => l.categorie !== "service");
-  const piste = lignes.some(estPiste);
+  const lignes = (etat?.lignes ?? []).filter((l) => l.categorie !== "service" && !estPiste(l));
   const noms = lignes.map((l) => (l.categorie === "sommier" && l.dimension?.startsWith("2x") ? `${l.nom} 2×80` : l.nom));
   return (
     <button
@@ -421,7 +405,7 @@ export function ResumeMonLit({ etat, total, onOuvrir }: { etat?: EtatMonLit; tot
     >
       <span className="min-w-0 flex-1">
         <span className="block text-[11px] font-medium tracking-[0.16em] text-gold-deep">
-          MON LIT{piste ? " · PREMIÈRE PISTE" : ""}
+          MON LIT
         </span>
         <span className="block truncate text-sm text-navy">{noms.length ? noms.join(" · ") : "Votre lit se dessine ici"}</span>
       </span>
