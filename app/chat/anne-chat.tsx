@@ -2,12 +2,14 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { ArrowUp, BedDouble, Check, ChevronUp, PenLine, X } from "lucide-react";
+import { ArrowUp, BedDouble, Check, ChevronUp, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EtatMonLit } from "@/lib/mon-lit";
 import { cn } from "@/lib/utils";
 import { enregistrerProjet, lireProjet, nouvelId } from "@/lib/projets";
+import { AnneEcrit, AvatarAnne } from "@/components/anne/bulles";
+import { Puces, type Puce } from "@/components/anne/puces";
 
 // Accueil d'Anne (décision d'Alex du 18/12/2026) : version du jour (A) et version du soir (C).
 const SUGGESTIONS = [
@@ -84,85 +86,6 @@ function Texte({ texte }: { texte: string }) {
 }
 
 type Question = { question?: string; reponses?: { libelle?: string; detail?: string }[] };
-
-// Question d'Anne avec réponses toutes prêtes : le client clique pour avancer.
-function QuestionAnne({
-  q,
-  active,
-  choisie,
-  onChoisir,
-  onPreciser,
-}: {
-  q: Question;
-  active: boolean;
-  choisie?: string;
-  onChoisir: (texte: string) => void;
-  onPreciser: () => void;
-}) {
-  const reponses = (q.reponses ?? []).filter((r) => r?.libelle);
-  return (
-    <div className="my-2">
-      {q.question && <p className="mb-3 font-serif text-[21px] leading-snug text-navy">{q.question}</p>}
-      <div className="grid gap-2 sm:grid-cols-2">
-        {reponses.map((r, i) => {
-          const estChoisie = choisie === r.libelle;
-          return (
-            <button
-              key={i}
-              disabled={!active}
-              onClick={() => onChoisir(r.libelle!)}
-              className={cn(
-                "group flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all",
-                active && "border-linen bg-white hover:-translate-y-px hover:border-gold hover:shadow-sm",
-                !active && estChoisie && "border-navy bg-navy text-ivory",
-                !active && !estChoisie && "border-linen bg-white opacity-45"
-              )}
-            >
-              <span>
-                <span className={cn("block text-[15px] font-medium", estChoisie && !active ? "text-ivory" : "text-navy")}>
-                  {r.libelle}
-                </span>
-                {r.detail && (
-                  <span className={cn("block text-xs", estChoisie && !active ? "text-ivory/70" : "text-muted-foreground")}>
-                    {r.detail}
-                  </span>
-                )}
-              </span>
-              {estChoisie && !active ? (
-                <Check className="size-4 shrink-0 text-gold" aria-hidden />
-              ) : (
-                <span className="size-4 shrink-0 rounded-full border border-linen transition-colors group-hover:border-gold" />
-              )}
-            </button>
-          );
-        })}
-      </div>
-      {active && reponses.length > 0 && (
-        <button
-          onClick={onPreciser}
-          className="mt-3 inline-flex items-center gap-1.5 text-sm text-gold-deep underline-offset-4 hover:underline"
-        >
-          <PenLine className="size-3.5" aria-hidden />
-          Autre chose ? Précisez-le à Anne
-        </button>
-      )}
-    </div>
-  );
-}
-
-function AvatarAnne({ taille = 36 }: { taille?: number }) {
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src="/anne-avatar.png"
-      alt="Anne de Lys"
-      width={taille}
-      height={taille}
-      className="shrink-0 rounded-full ring-1 ring-linen"
-      style={{ width: taille, height: taille }}
-    />
-  );
-}
 
 export function AnneChat({ premierMessage, projetId }: { premierMessage?: string; projetId?: string }) {
   const [initial, setInitial] = useState<{ id: string; messages: UIMessage[] } | null>(null);
@@ -300,9 +223,10 @@ function ChatAnne({
                           if (!q) return null;
                           const derniere = idx === messages.length - 1;
                           return (
-                            <QuestionAnne
+                            <Puces
                               key={i}
-                              q={q}
+                              question={q.question}
+                              reponses={(q.reponses ?? []).filter((r): r is Puce => !!r?.libelle)}
                               active={derniere && !occupe}
                               choisie={reponseApres(idx)}
                               onChoisir={envoyer}
@@ -332,12 +256,7 @@ function ChatAnne({
               )}
 
               {(status === "submitted" || rechercheEnCours) && (
-                <div className="flex items-center gap-3">
-                  <AvatarAnne />
-                  <span className="text-sm italic text-muted-foreground">
-                    {rechercheEnCours ? "Anne consulte le catalogue…" : "Anne réfléchit…"}
-                  </span>
-                </div>
+                <AnneEcrit texte={rechercheEnCours ? "Anne consulte le catalogue" : "Anne écrit"} />
               )}
 
               {error && (

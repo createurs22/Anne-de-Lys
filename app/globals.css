@@ -68,3 +68,31 @@
     @apply bg-background text-foreground font-sans;
   }
 }
+
+/* Animations Anne de Lys (DA du 18/12/2026) : fondu + 8 px de montée, courbe douce.
+   Rien ne rebondit, rien ne brille. Tout est coupé si l'appareil demande moins d'animations.
+   Chaque élément a déjà son aspect final : l'animation ne décrit que le départ. */
+@keyframes adl-entree {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes adl-pose {
+  from { opacity: 0; transform: translateY(-14px); }
+}
+@keyframes adl-revelation {
+  from { opacity: 0; transform: translateY(16px) scale(0.985); }
+}
+@keyframes adl-monte {
+  from { transform: translateY(100%); }
+}
+@keyframes adl-point {
+  0%, 80%, 100% { opacity: 0.25; }
+  40% { opacity: 1; }
+}
+.adl-entree { animation: adl-entree 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.adl-pose { animation: adl-pose 600ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.adl-revelation { animation: adl-revelation 700ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.adl-monte { animation: adl-monte 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.adl-point { animation: adl-point 1.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .adl-entree, .adl-pose, .adl-revelation, .adl-monte, .adl-point { animation: none; }
+}

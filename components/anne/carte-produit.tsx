@@ -1,0 +1,73 @@
+// Carte produit dans le chat : photo, collection, nom, dimension · épaisseur, prix, une ligne « pourquoi ».
+// Jamais d'étoiles, de prix barré, de pourcentage de remise ni de « stock limité ».
+import Image from "next/image";
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { dimensionLisible, euros, type VueProduit } from "@/lib/vue-produit";
+
+export function PhotoProduit({
+  produit,
+  className,
+  sizes = "(max-width: 768px) 90vw, 400px",
+  ambiance = false,
+}: {
+  produit: VueProduit;
+  className?: string;
+  sizes?: string;
+  ambiance?: boolean;
+}) {
+  const src = (ambiance && produit.photoAmbiance) || produit.photo;
+  if (!src) return null;
+  return (
+    <div className={cn("relative overflow-hidden bg-ivory", className)}>
+      <Image src={src} alt={`${produit.nom}, ${produit.marque} ${produit.collection}`} fill sizes={sizes} className="object-contain" />
+    </div>
+  );
+}
+
+export function sousTitreProduit(p: VueProduit) {
+  return [p.dimension && dimensionLisible(p.dimension), p.epaisseurCm && `${p.epaisseurCm} cm`].filter(Boolean).join(" · ");
+}
+
+export function CarteProduit({
+  produit,
+  pourquoi,
+  role,
+  miseEnAvant = false,
+  children,
+  className,
+}: {
+  produit: VueProduit;
+  pourquoi?: string;
+  role?: string; // « Le choix d'Anne », « Le même confort, moins cher »…
+  miseEnAvant?: boolean;
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <article
+      className={cn(
+        "overflow-hidden rounded-[20px] border bg-white",
+        miseEnAvant ? "border-gold ring-1 ring-gold" : "border-linen",
+        className
+      )}
+    >
+      {produit.photo && <PhotoProduit produit={produit} className="aspect-[4/3]" />}
+      <div className="p-4">
+        {role && (
+          <p className={cn("mb-2 text-[11px] font-medium tracking-[0.18em]", miseEnAvant ? "text-gold-deep" : "text-graphite")}>
+            {role.toUpperCase()}
+          </p>
+        )}
+        <p className="text-xs text-graphite">
+          {produit.marque} · {produit.collection}
+        </p>
+        <p className="font-serif text-[28px] leading-tight text-navy">{produit.nom}</p>
+        <p className="text-sm text-graphite">{sousTitreProduit(produit)}</p>
+        {produit.prix !== null && <p className="mt-2 text-lg font-medium text-navy">{euros(produit.prix)}</p>}
+        {pourquoi && <p className="mt-2 text-sm leading-snug text-graphite">{pourquoi}</p>}
+        {children}
+      </div>
+    </article>
+  );
+}
