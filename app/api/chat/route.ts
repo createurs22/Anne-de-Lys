@@ -10,7 +10,8 @@ import {
 } from "ai";
 import { z } from "zod";
 import { ANNE_PROMPT } from "@/lib/anne-prompt";
-import { CATALOGUE, normaliserDimension, prixPour, SERVICES } from "@/lib/catalogue";
+import { CATALOGUE, normaliserDimension, prixPour } from "@/lib/catalogue";
+import { compterPieces, prixLivraison, supplementChambreMemeJour } from "@/lib/livraison";
 import { categorie, etatMonLit } from "@/lib/mon-lit";
 
 export const maxDuration = 60;
@@ -107,9 +108,33 @@ export async function POST(req: Request) {
         execute: async () => ({ ok: true, note: "Question affichée. Attends la réponse du client." }),
       }),
       services_livraison: tool({
-        description: "Renvoie les prix des services de livraison et d'installation avec reprise.",
-        inputSchema: z.object({}),
-        execute: async () => SERVICES,
+        description:
+          "Calcule le prix de la livraison avec installation dans la chambre et reprise de l'ancienne literie, d'après les pièces du lit (matelas, sommiers, tête de lit). Donner les lignes du projet. Pour une chambre supplémentaire commandée le même jour, donner aussi piecesDejaCommandees.",
+        inputSchema: z.object({
+          lignes: z
+            .array(z.object({ categorie: z.string(), dimension: z.string().optional(), quantite: z.number().optional() }))
+            .describe("Lignes du projet (les compléments sans pièce sont ignorés)"),
+          piecesDejaCommandees: z
+            .number()
+            .optional()
+            .describe("Pièces de la chambre déjà commandée AUJOURD'HUI, si le client ajoute une chambre le même jour"),
+        }),
+        execute: async ({ lignes, piecesDejaCommandees }) => {
+          const pieces = compterPieces(lignes);
+          const base = {
+            pieces,
+            livraisonPiedImmeuble: 0,
+            installationAvecReprise: prixLivraison(pieces),
+            regle:
+              "1 pièce 79 €, 2 pièces 89 €, 3 pièces 99 €, puis +10 € par pièce. Une pièce = un matelas, un sommier ou une tête de lit ; deux sommiers de 80 pour un même lit (2x80x200) = une pièce. Livraison au pied de l'immeuble offerte.",
+          };
+          if (piecesDejaCommandees === undefined) return base;
+          return {
+            ...base,
+            supplementChambreMemeJour: supplementChambreMemeJour(piecesDejaCommandees, pieces),
+            note: "Valable si la commande est passée aujourd'hui avant minuit : les deux chambres partent ensemble. Sinon, livraison séparée au tarif normal.",
+          };
+        },
       }),
       mettre_a_jour_mon_lit: tool({
         description:

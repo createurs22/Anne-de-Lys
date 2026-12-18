@@ -24,6 +24,9 @@ export const etatMonLit = z.object({
       position: z.string().optional(),
       budget: z.string().optional(),
       acces: z.string().optional().describe("Étage, ascenseur, escalier…"),
+      logement: z.string().optional().describe("Résidence principale ou secondaire, si le client déménage"),
+      chambres: z.string().optional().describe("Nombre de chambres à équiper, ex. « 2 chambres »"),
+      chambre: z.string().optional().describe("La chambre de ce projet, ex. « chambre principale », « chambre d'amis »"),
     })
     .describe("Ce qu'Anne a compris du client"),
   lignes: z.array(ligneMonLit).describe("Produits et services retenus dans le projet"),

@@ -33,13 +33,7 @@ export type Produit = {
 
 export const CATALOGUE = donnees as unknown as Produit[];
 
-// Services Anne de Lys (décisions d'Alex, 16/12/2026)
-export const SERVICES = {
-  livraisonPiedImmeuble: { nom: "Livraison au pied de l'immeuble", prix: 0 },
-  installationMatelas: { nom: "Installation dans la chambre + reprise (matelas seul)", prix: 79 },
-  installationMatelasSommier: { nom: "Installation dans la chambre + reprise (matelas + sommier)", prix: 89 },
-  installationComplete: { nom: "Installation dans la chambre + reprise (matelas + sommier + tête de lit)", prix: 99 },
-} as const;
+// Livraison et installation : voir lib/livraison.ts (grille au nombre de pièces, 18/12/2026).
 
 export function normaliserDimension(d: string) {
   return d.toLowerCase().replace(/\s/g, "").replace(/×/g, "x").replace(/cm/g, "");

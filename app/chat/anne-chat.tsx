@@ -9,12 +9,30 @@ import type { EtatMonLit } from "@/lib/mon-lit";
 import { cn } from "@/lib/utils";
 import { enregistrerProjet, lireProjet, nouvelId } from "@/lib/projets";
 
+// Accueil d'Anne (décision d'Alex du 18/12/2026) : version du jour (A) et version du soir (C).
 const SUGGESTIONS = [
-  "Je veux la top qualité sans me ruiner",
-  "J'ai déjà un projet mais je ne suis pas sûr",
-  "Je sais ce que je veux, je veux comparer les prix",
-  "J'ai besoin d'aide, je veux parler à un humain",
+  "Mon lit me déçoit",
+  "Je déménage ou j'emménage",
+  "Envie d'un lit plus confortable",
+  "Juste un oreiller ou une couette",
+  "Je regarde, sans projet précis",
 ];
+
+const ACCUEIL_JOUR = [
+  "Bonjour, je suis Anne de Lys, conseillère en literie.",
+  "Je suis une IA, formée par des experts qui cumulent 25 ans en boutiques de marque. En une minute, nous allons trouver le lit qui vous va.",
+  "Qu'est-ce qui vous amène aujourd'hui ?",
+];
+const ACCUEIL_SOIR = [
+  "Bonsoir. Il est tard et vous pensez à votre lit : c'est souvent le signe qu'il est temps d'en parler.",
+  "Je suis Anne de Lys, conseillère literie (une IA).",
+  "Qu'est-ce qui vous amène ?",
+];
+// Le soir : de 20 h à 5 h, à l'heure du client.
+const estLeSoir = () => {
+  const h = new Date().getHours();
+  return h >= 20 || h < 5;
+};
 
 const euros = (n: number) =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
@@ -188,6 +206,8 @@ function ChatAnne({
   const finRef = useRef<HTMLDivElement>(null);
   const saisieRef = useRef<HTMLTextAreaElement>(null);
   const [precision, setPrecision] = useState(false);
+  // ChatAnne ne s'affiche qu'après le chargement côté navigateur : l'heure du client est fiable ici.
+  const [soir] = useState(estLeSoir);
   const envoye = useRef(false);
 
   useEffect(() => {
@@ -252,8 +272,11 @@ function ChatAnne({
               <div className="flex gap-3">
                 <AvatarAnne />
                 <div className="text-[15px] leading-relaxed text-graphite">
-                  <p className="mb-3">Bonjour, je suis Anne.</p>
-                  <p>Dites-moi d&apos;abord ce qui ne va pas avec votre lit.</p>
+                  {(soir ? ACCUEIL_SOIR : ACCUEIL_JOUR).map((ligne) => (
+                    <p key={ligne} className="mb-3 last:mb-0">
+                      {ligne}
+                    </p>
+                  ))}
                 </div>
               </div>
             )}
@@ -431,6 +454,9 @@ const LIBELLES: Record<string, string> = {
   position: "Position",
   budget: "Budget",
   acces: "Accès",
+  logement: "Logement",
+  chambres: "Chambres",
+  chambre: "Cette chambre",
 };
 
 const ORDRE = ["matelas", "sommier", "surmatelas", "pieds", "tete_de_lit", "oreiller", "couette", "protection", "service"];
