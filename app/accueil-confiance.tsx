@@ -58,32 +58,37 @@ export function QuiEstAnne() {
 const MAISONS = [
   {
     nom: "Epeda",
+    logo: { src: "/marques/epeda.png", h: "h-16" },
     metier: "Matelas & sommiers",
     texte: "Les ressorts ensachés cousus un par un, la référence du haut de gamme. Atelier à Criquebeuf-sur-Seine, en Normandie.",
   },
   {
     nom: "Bultex",
+    logo: { src: "/marques/bultex.png", h: "h-[72px]" },
     metier: "Matelas",
     texte: "La mousse haute résilience qui garde sa tenue nuit après nuit. Fabriqués à Noyen-sur-Sarthe.",
   },
   {
     nom: "Mérinos",
+    logo: { src: "/marques/merinos.png", h: "h-[72px]" },
     metier: "Matelas & sommiers",
-    texte: "Des lits simples et bien faits, pour un premier grand lit comme pour la chambre d'amis.",
+    texte: "Des lits simples et bien faits, pour un premier grand lit comme pour la chambre d'amis. Fabriqués à Vesoul, en Haute-Saône.",
   },
   {
     nom: "Drouault",
+    logo: { src: "/marques/drouault.png", h: "h-[68px]" },
     metier: "Oreillers, couettes, surmatelas",
     texte: "Une manufacture du Mans depuis 1850, Entreprise du Patrimoine Vivant. Le confort des grands hôtels.",
   },
   {
     nom: "Anne de Solène",
+    logo: { src: "/marques/anne-de-solene.png", h: "h-9" },
     metier: "Linge de lit",
     texte: "Héritière d'une filature vosgienne fondée en 1906 : percales, satins de coton et lin lavé.",
   },
 ];
 
-export function MaisonsAnne() {
+export function MaisonsAnne({ avecLogos = false }: { avecLogos?: boolean }) {
   return (
     <section className="border-t border-linen bg-white px-6 py-20 md:px-8 md:py-28">
       <div className="mx-auto max-w-6xl">
@@ -100,7 +105,14 @@ export function MaisonsAnne() {
         <ul className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-linen bg-linen sm:grid-cols-2 lg:grid-cols-5">
           {MAISONS.map((m) => (
             <li key={m.nom} className="flex flex-col bg-white p-7">
-              <p className="font-serif text-[26px] uppercase leading-none tracking-[0.12em] text-navy">{m.nom}</p>
+              {avecLogos ? (
+                <div className="flex h-20 items-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={m.logo.src} alt={m.nom} className={`${m.logo.h} w-auto max-w-full object-contain`} />
+                </div>
+              ) : (
+                <p className="font-serif text-[26px] uppercase leading-none tracking-[0.12em] text-navy">{m.nom}</p>
+              )}
               <span className="mt-4 h-px w-8 bg-gold" aria-hidden />
               <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.18em] text-gold-deep">{m.metier}</p>
               <p className="mt-3 text-sm leading-relaxed text-graphite">{m.texte}</p>
