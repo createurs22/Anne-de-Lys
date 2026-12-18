@@ -13,20 +13,38 @@ import { ANNE_PROMPT } from "@/lib/anne-prompt";
 import { CATALOGUE, normaliserDimension, prixPour } from "@/lib/catalogue";
 import { compterPieces, prixLivraison, supplementChambreMemeJour } from "@/lib/livraison";
 import { categorie, etatMonLit } from "@/lib/mon-lit";
+import { vueParRef } from "@/lib/serveur/produits";
+import type { Deballe, Presentation, Recommandation } from "@/lib/recommandation";
+
+// Références acceptées pour une recommandation : les matelas et ensembles du catalogue (le modèle ne peut pas en inventer).
+const REFS_MATELAS = CATALOGUE.filter((p) => ["matelas", "pack", "matelas_relaxation"].includes(p.categorie)).map((p) => p.ref) as [
+  string,
+  ...string[],
+];
+const refMatelas = z.enum(REFS_MATELAS);
+
+const CONSIGNE_PRESENTATION: Record<Presentation, string> = {
+  deballe:
+    "\n\n# Présentation de la recommandation (mode du site : déballe)\nPour présenter ta recommandation, appelle presenter_deballe (jamais presenter_recommandation), sans texte avant : l'outil joue ta présentation message par message.",
+  revelation:
+    "\n\n# Présentation de la recommandation (mode du site : révélation)\nPour présenter ta recommandation, appelle presenter_recommandation (jamais presenter_deballe), sans texte avant : l'outil affiche l'analyse, la révélation et le trio.",
+};
 
 export const maxDuration = 60;
 
 const MODELE = process.env.ANNE_MODEL ?? "anthropic/claude-sonnet-5.5";
 
 export async function POST(req: Request) {
-  const { messages }: { messages: UIMessage[] } = await req.json();
+  const { messages, presentation: demandee }: { messages: UIMessage[]; presentation?: string } = await req.json();
+  const presentation: Presentation = demandee === "revelation" ? "revelation" : "deballe";
 
   const result = streamText({
     model: MODELE,
-    instructions: ANNE_PROMPT,
+    instructions: ANNE_PROMPT + CONSIGNE_PRESENTATION[presentation],
     messages: await convertToModelMessages(messages),
     // Anne s'arrête dès qu'elle a posé sa question : le client répond en cliquant.
-    stopWhen: [isStepCount(8), hasToolCall("poser_question")],
+    // Elle s'arrête aussi après une présentation : le client répond avec les boutons de la présentation.
+    stopWhen: [isStepCount(8), hasToolCall("poser_question"), hasToolCall("presenter_recommandation"), hasToolCall("presenter_deballe")],
     tools: {
       rechercher_produits: tool({
         description:
@@ -106,6 +124,92 @@ export async function POST(req: Request) {
             .describe("2 à 5 réponses probables, de la plus courante à la plus rare"),
         }),
         execute: async () => ({ ok: true, note: "Question affichée. Attends la réponse du client." }),
+      }),
+      presenter_recommandation: tool({
+        description:
+          "Présente la recommandation : l'analyse (tirée des vraies réponses du client), la révélation du choix d'Anne, puis le trio (même confort moins cher, choix d'Anne, pour aller plus loin). Les trois produits viennent de rechercher_produits. Appeler en dernier, sans texte avant.",
+        inputSchema: z.object({
+          dimension: z.string().describe("ex. 160x200"),
+          prenom: z.string().optional().describe("Prénom du client s'il l'a donné"),
+          analyse: z
+            .array(z.object({ dit: z.string().describe("Ce que le client a dit, avec ses mots, ex. « Vous sentez un creux au réveil »"), donc: z.string().describe("Ce que ça implique, ex. « Il vous faut un soutien ferme »") }))
+            .min(2)
+            .max(4),
+          choix: z.object({
+            ref: refMatelas,
+            raisons: z
+              .array(z.object({ vousAvezDit: z.string().describe("Citation courte du client, sans guillemets"), benefice: z.string().describe("Le bénéfice du produit qui y répond, en une phrase") }))
+              .min(2)
+              .max(3),
+            pointsCoupe: z.array(z.string()).max(3).describe("3 points courts sur ce qu'on voit en coupe, seulement ce qui est vrai pour ce produit").default([]),
+          }),
+          moinsCher: z.object({ ref: refMatelas, phrase: z.string().describe("« Le même confort, moins cher » : ce qu'on garde") }).optional(),
+          plusLoin: z.object({ ref: refMatelas, phrase: z.string().describe("« Pour aller plus loin » : ce qu'il apporte de plus") }).optional(),
+          phraseMonteeGamme: z.string().optional().describe("Une phrase qui relie la montée en gamme au problème du client"),
+        }),
+        execute: async (e): Promise<Recommandation | { ok: false; note: string }> => {
+          const choix = vueParRef(e.choix.ref, e.dimension);
+          if (!choix) return { ok: false, note: "Produit introuvable." };
+          const moinsCher = e.moinsCher && vueParRef(e.moinsCher.ref, e.dimension);
+          const plusLoin = e.plusLoin && vueParRef(e.plusLoin.ref, e.dimension);
+          return {
+            ok: true,
+            dimension: e.dimension,
+            prenom: e.prenom,
+            analyse: e.analyse,
+            choix: { produit: choix, raisons: e.choix.raisons, pointsCoupe: e.choix.pointsCoupe ?? [] },
+            moinsCher: moinsCher && e.moinsCher ? { produit: moinsCher, phrase: e.moinsCher.phrase } : undefined,
+            plusLoin: plusLoin && e.plusLoin ? { produit: plusLoin, phrase: e.plusLoin.phrase } : undefined,
+            phraseMonteeGamme: e.phraseMonteeGamme,
+          };
+        },
+      }),
+      presenter_deballe: tool({
+        description:
+          "Présente la recommandation comme en boutique, en 8 messages courts joués l'un après l'autre (50 mots max chacun, un seul visuel par message). Tu écris les textes ; les visuels et les données produit viennent du catalogue. Appeler en dernier, sans texte avant.",
+        inputSchema: z.object({
+          dimension: z.string(),
+          produitRef: refMatelas.describe("Le choix d'Anne"),
+          monteeRef: refMatelas.optional().describe("La montée en gamme"),
+          zones: z.object({ produit: z.number().int(), montee: z.number().int().optional() }).describe("Nombre de zones de confort (catalogue)"),
+          capitonneMain: z.object({ produit: z.boolean(), montee: z.boolean().optional() }),
+          label: z.object({ produit: z.string().optional(), montee: z.string().optional() }).describe("Label, ex. « Origine France Garantie », seulement s'il existe"),
+          textes: z.object({
+            analyse: z.string().describe("M1 : ce que le client a dit → ce qu'il lui faut. Finir par « J'ai votre lit. »"),
+            marque: z.string().describe("M2 : la marque et son atelier (faits d'Epeda, cités comme tels)"),
+            pedagogie: z.string().describe("M3 : les zones de confort, zone bassin renforcée"),
+            technologie: z.string().describe("M4 : la technologie (ressorts ensachés, carénage…)"),
+            produit: z.string().describe("M5 : le produit, ses caractéristiques (ressorts toujours avec leur taille) et son prix"),
+            reassurance: z.string().describe("M6 : les 100 nuits, c'est Anne qui s'occupe de l'échange"),
+            montee: z.string().optional().describe("M7 : la montée en gamme, reliée au problème du client, avec son prix"),
+          }),
+        }),
+        execute: async (e): Promise<Deballe | { ok: false; note: string }> => {
+          const produit = vueParRef(e.produitRef, e.dimension);
+          if (!produit) return { ok: false, note: "Produit introuvable." };
+          const montee = e.monteeRef ? (vueParRef(e.monteeRef, e.dimension) ?? undefined) : undefined;
+          const t = e.textes;
+          const messages = [
+            { n: 1, titre: "L'analyse", texte: t.analyse, visuel: "aucun" as const },
+            { n: 2, titre: "La marque", texte: t.marque, visuel: "atelier" as const },
+            { n: 3, titre: "La pédagogie", texte: t.pedagogie, visuel: "zones" as const },
+            { n: 4, titre: "La technologie", texte: t.technologie, visuel: "coupe" as const },
+            { n: 5, titre: "Le produit", texte: t.produit, visuel: "produit" as const },
+            { n: 6, titre: "La réassurance", texte: t.reassurance, visuel: "preuves" as const },
+            ...(montee && t.montee ? [{ n: 7, titre: "La montée en gamme", texte: t.montee, visuel: "face_a_face" as const }] : []),
+            { n: 8, titre: "Le choix", texte: montee ? "Lequel vous ressemble ?" : "Il vous ressemble ?", visuel: "choix" as const },
+          ];
+          return {
+            ok: true,
+            dimension: e.dimension,
+            produit,
+            montee,
+            zones: e.zones,
+            capitonneMain: e.capitonneMain,
+            label: e.label,
+            messages,
+          };
+        },
       }),
       inviter_conjoint: tool({
         description:

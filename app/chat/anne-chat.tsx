@@ -14,6 +14,9 @@ import { Puces, type Puce } from "@/components/anne/puces";
 import { InvitationConjoint } from "@/components/anne/conjoint/invitation";
 import { DeuxProfils, resumePourAnne } from "@/components/anne/conjoint/deux-profils";
 import type { EtatInvitation } from "@/lib/conjoint";
+import type { Presentation, Recommandation } from "@/lib/recommandation";
+import { dimensionLisible, type VueProduit } from "@/lib/vue-produit";
+import { PresentationRecommandation } from "@/components/anne/reco/recommandation";
 
 // Accueil d'Anne (décision d'Alex du 18/12/2026) : version du jour (A) et version du soir (C).
 const SUGGESTIONS = [
@@ -88,7 +91,15 @@ function Texte({ texte }: { texte: string }) {
 
 type Question = { question?: string; reponses?: { libelle?: string; detail?: string }[] };
 
-export function AnneChat({ premierMessage, projetId }: { premierMessage?: string; projetId?: string }) {
+export function AnneChat({
+  premierMessage,
+  projetId,
+  presentation = "deballe",
+}: {
+  premierMessage?: string;
+  projetId?: string;
+  presentation?: Presentation;
+}) {
   const [initial, setInitial] = useState<{ id: string; messages: UIMessage[]; nom?: string } | null>(null);
   useEffect(() => {
     let actif = true;
@@ -108,6 +119,7 @@ export function AnneChat({ premierMessage, projetId }: { premierMessage?: string
       projetId={initial.id}
       messagesInitiaux={initial.messages}
       nomInitial={initial.nom}
+      presentation={presentation}
       premierMessage={initial.messages.length ? undefined : premierMessage}
     />
   );
@@ -118,16 +130,18 @@ function ChatAnne({
   projetId,
   messagesInitiaux,
   nomInitial,
+  presentation,
 }: {
   premierMessage?: string;
   projetId: string;
   messagesInitiaux: UIMessage[];
   nomInitial?: string;
+  presentation: Presentation;
 }) {
   const { messages, sendMessage, status, error, regenerate } = useChat({
     id: projetId,
     messages: messagesInitiaux,
-    transport: new DefaultChatTransport({ api: "/api/chat" }),
+    transport: new DefaultChatTransport({ api: "/api/chat", body: { presentation } }),
   });
   const [sauvegarde, setSauvegarde] = useState<{ pour?: unknown; statut: StatutEnregistrement }>({ statut: "non" });
   const [nomLit, setNomLit] = useState(nomInitial ?? "");
@@ -188,6 +202,10 @@ function ChatAnne({
     setSaisie("");
     setPrecision(false);
   };
+
+  // « C'est celui-là » : le matelas entre dans « Mon lit » (Anne le confirme avec choisi: true).
+  const choisirProduit = (p: VueProduit) =>
+    envoyer(`C'est celui-là : le ${p.nom}${p.dimension ? ` en ${dimensionLisible(p.dimension)}` : ""}.`);
 
   const preciser = () => {
     setPrecision(true);
@@ -262,6 +280,18 @@ function ChatAnne({
                               choisie={reponseApres(idx)}
                               onChoisir={envoyer}
                               onPreciser={preciser}
+                            />
+                          );
+                        }
+                        if (p.type === "tool-presenter_recommandation") {
+                          const sortie = (p as { state?: string; output?: Recommandation | { ok: false } }).output;
+                          if (!sortie || !sortie.ok) return null;
+                          return (
+                            <PresentationRecommandation
+                              key={i}
+                              reco={sortie}
+                              active={idx === messages.length - 1 && !occupe}
+                              onChoisir={choisirProduit}
                             />
                           );
                         }
