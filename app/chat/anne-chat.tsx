@@ -14,6 +14,7 @@ import { Puces, type Puce } from "@/components/anne/puces";
 import { InvitationConjoint } from "@/components/anne/conjoint/invitation";
 import { DeuxProfils, resumePourAnne } from "@/components/anne/conjoint/deux-profils";
 import type { EtatInvitation } from "@/lib/conjoint";
+import { INVITATION_CONJOINT } from "@/lib/fonctionnalites";
 import type { Deballe, Presentation, Recommandation } from "@/lib/recommandation";
 import { DeballeAnne } from "@/components/anne/deballe/deballe";
 import { dimensionLisible, type VueProduit } from "@/lib/vue-produit";
@@ -159,6 +160,7 @@ function ChatAnne({
   const [invitation, setInvitation] = useState<EtatInvitation | null>(null);
   const [invitationChargee, setInvitationChargee] = useState(false);
   useEffect(() => {
+    if (!INVITATION_CONJOINT) return; // invitation retirée du MVP (interrupteur éteint)
     let actif = true;
     let minuteur: ReturnType<typeof setTimeout> | undefined;
     const suivre = async () => {
@@ -345,7 +347,7 @@ function ChatAnne({
                             />
                           );
                         }
-                        if (p.type === "tool-inviter_conjoint")
+                        if (p.type === "tool-inviter_conjoint" && INVITATION_CONJOINT)
                           return (
                             <InvitationConjoint
                               key={i}
@@ -376,7 +378,7 @@ function ChatAnne({
                 )
               )}
 
-              {invitation?.repondu && (
+              {INVITATION_CONJOINT && invitation?.repondu && (
                 <DeuxProfils
                   invitation={invitation}
                   etat={etat}

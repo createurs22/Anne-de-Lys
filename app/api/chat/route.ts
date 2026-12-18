@@ -9,7 +9,8 @@ import {
   type UIMessage,
 } from "ai";
 import { z } from "zod";
-import { ANNE_PROMPT } from "@/lib/anne-prompt";
+import { ANNE_PROMPT, CONSIGNES_INVITATION_CONJOINT } from "@/lib/anne-prompt";
+import { INVITATION_CONJOINT } from "@/lib/fonctionnalites";
 import { CATALOGUE, normaliserDimension, prixPour } from "@/lib/catalogue";
 import { compterPieces, prixLivraison, supplementChambreMemeJour } from "@/lib/livraison";
 import { categorie, etatMonLit } from "@/lib/mon-lit";
@@ -40,7 +41,7 @@ export async function POST(req: Request) {
 
   const result = streamText({
     model: MODELE,
-    instructions: ANNE_PROMPT + CONSIGNE_PRESENTATION[presentation],
+    instructions: ANNE_PROMPT + (INVITATION_CONJOINT ? CONSIGNES_INVITATION_CONJOINT : "") + CONSIGNE_PRESENTATION[presentation],
     messages: await convertToModelMessages(messages),
     // Anne s'arrête dès qu'elle a posé sa question : le client répond en cliquant.
     // Elle s'arrête aussi après une présentation : le client répond avec les boutons de la présentation.
@@ -228,12 +229,17 @@ export async function POST(req: Request) {
           };
         },
       }),
-      inviter_conjoint: tool({
-        description:
-          "Affiche la carte d'invitation du conjoint (il répondra aux mêmes trois questions depuis son téléphone). À appeler UNE fois, quand le client dit dormir à deux, avant ta question suivante.",
-        inputSchema: z.object({}),
-        execute: async () => ({ ok: true, note: "Carte d'invitation affichée. Continue le cadrage sans attendre la réponse du conjoint." }),
-      }),
+      // L'outil d'invitation n'existe que si l'interrupteur est allumé.
+      ...(INVITATION_CONJOINT
+        ? {
+          inviter_conjoint: tool({
+            description:
+              "Affiche la carte d'invitation du conjoint (il répondra aux mêmes trois questions depuis son téléphone). À appeler UNE fois, quand le client dit dormir à deux, avant ta question suivante.",
+            inputSchema: z.object({}),
+            execute: async () => ({ ok: true, note: "Carte d'invitation affichée. Continue le cadrage sans attendre la réponse du conjoint." }),
+          }),
+          }
+        : {}),
       services_livraison: tool({
         description:
           "Calcule le prix de la livraison avec installation dans la chambre et reprise de l'ancienne literie, d'après les pièces du lit (matelas, sommiers, tête de lit). Donner les lignes du projet. Pour une chambre supplémentaire commandée le même jour, donner aussi piecesDejaCommandees.",

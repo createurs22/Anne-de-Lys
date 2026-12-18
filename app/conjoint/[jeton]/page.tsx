@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import { INVITATION_CONJOINT } from "@/lib/fonctionnalites";
 import type { Metadata } from "next";
 import { lireInvitation } from "@/lib/serveur/conjoint";
 import { QuestionsConjoint } from "@/components/anne/conjoint/questions";
@@ -31,6 +33,7 @@ async function Contenu({ params }: { params: PageProps<"/conjoint/[jeton]">["par
 }
 
 export default function PageConjoint({ params }: PageProps<"/conjoint/[jeton]">) {
+  if (!INVITATION_CONJOINT) notFound(); // invitation retirée du MVP (interrupteur éteint)
   return (
     <main className="min-h-dvh bg-ivory">
       <Suspense fallback={<div className="min-h-dvh" />}>
