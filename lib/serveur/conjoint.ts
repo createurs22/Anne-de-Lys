@@ -13,6 +13,7 @@ export type Invitation = {
   prenomClient?: string;
   emailClient?: string; // pour prévenir le client quand le conjoint a répondu (jamais montré au conjoint)
   creeLe: string;
+  envoyeeLe?: string;
   reponses?: ReponsesConjoint;
   reponduLe?: string;
 };
@@ -38,6 +39,21 @@ export async function invitationDuProjet(projetId: string) {
   return jeton ? lireInvitation(String(jeton)) : null;
 }
 
+// Le client a partagé le lien (ou l'a renvoyé) : on garde le prénom et l'heure avec le projet.
+export async function marquerEnvoyee(jeton: string, prenomConjoint?: string) {
+  const inv = await lireInvitation(jeton);
+  if (!inv) return null;
+  const maj: Invitation = {
+    ...inv,
+    prenomConjoint: prenomConjoint ?? inv.prenomConjoint,
+    envoyeeLe: new Date().toISOString(),
+  };
+  const r = redis();
+  const ttl = await r.ttl(cle(jeton));
+  await r.set(cle(jeton), JSON.stringify(maj), { ex: ttl > 0 ? ttl : DUREE_INVITATION_S });
+  return maj;
+}
+
 export async function enregistrerReponses(jeton: string, reponses: ReponsesConjoint) {
   const inv = await lireInvitation(jeton);
   if (!inv) return null;
@@ -55,6 +71,7 @@ export function vueClient(inv: Invitation) {
     prenomConjoint: inv.prenomConjoint,
     prenomClient: inv.prenomClient,
     repondu: !!inv.reponses,
+    envoyeeLe: inv.envoyeeLe,
     profil: inv.reponses ? profilDepuisReponses(inv.reponses) : undefined,
   };
 }

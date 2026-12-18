@@ -51,9 +51,10 @@ export type EtatInvitation = {
   prenomConjoint: string;
   prenomClient?: string;
   repondu: boolean;
+  envoyeeLe?: string; // le client a partagé le lien (état gardé avec le projet)
   profil?: ProfilDormeur;
   reponses?: ReponsesConjoint; // seulement pour Anne (résumé envoyé dans la conversation)
 };
 
 export const messageInvitation = (prenomConjoint: string) =>
-  `${prenomConjoint ? `${prenomConjoint}, j` : "J"}e prépare notre futur lit avec Anne de Lys. Elle aimerait ton avis : 3 questions, 2 minutes.`;
+  `${prenomConjoint ? `${prenomConjoint}, j` : "J"}e prépare notre futur lit avec Anne de Lys. Elle aimerait ton avis. 3 questions, 2 minutes.`;

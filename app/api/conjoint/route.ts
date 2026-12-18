@@ -1,9 +1,15 @@
 import { QUESTIONS_CONJOINT, type ReponsesConjoint } from "@/lib/conjoint";
-import { creerInvitation, enregistrerReponses, invitationDuProjet, lireInvitation, vueClient } from "@/lib/serveur/conjoint";
+import {
+  creerInvitation,
+  enregistrerReponses,
+  invitationDuProjet,
+  lireInvitation,
+  marquerEnvoyee,
+  vueClient,
+} from "@/lib/serveur/conjoint";
 import { envoyerReponseConjoint } from "@/lib/serveur/email";
 import { emailConnecte } from "@/lib/serveur/session";
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const court = (v: unknown, max = 40) => String(v ?? "").trim().slice(0, max);
 
 // Créer une invitation (côté client qui invite).
@@ -12,9 +18,12 @@ export async function POST(req: Request) {
   const projetId = court(corps.projetId, 80);
   const prenomConjoint = court(corps.prenomConjoint);
   if (!/^p-[a-z0-9-]+$/.test(projetId)) return Response.json({ erreur: "Projet invalide." }, { status: 400 });
-  const saisi = court(corps.emailClient, 120).toLowerCase();
-  const emailClient = (EMAIL.test(saisi) ? saisi : null) ?? (await emailConnecte().catch(() => null)) ?? undefined;
+  // Plus de champ e-mail à l'invitation (test du 18/12) : on ne prévient par e-mail que le client déjà connecté.
+  const emailClient = (await emailConnecte().catch(() => null)) ?? undefined;
   try {
+    // Une seule invitation par projet : si elle existe déjà, on la renvoie.
+    const deja = await invitationDuProjet(projetId);
+    if (deja) return Response.json({ ...vueClient(deja), lien: `${new URL(req.url).origin}/conjoint/${deja.jeton}` });
     const inv = await creerInvitation({ projetId, prenomConjoint, prenomClient: court(corps.prenomClient) || undefined, emailClient });
     return Response.json({ ...vueClient(inv), lien: `${new URL(req.url).origin}/conjoint/${inv.jeton}`, prevenu: !!emailClient });
   } catch (e) {
@@ -40,6 +49,20 @@ export async function GET(req: Request) {
   } catch (e) {
     console.error("[conjoint] lecture", e);
     return Response.json({ erreur: "Lecture impossible." }, { status: 500 });
+  }
+}
+
+// Le client a partagé (ou renvoyé) le lien : prénom et heure d'envoi gardés avec le projet.
+export async function PATCH(req: Request) {
+  const corps = (await req.json().catch(() => ({}))) as { jeton?: string; prenomConjoint?: string };
+  if (!corps.jeton) return Response.json({ erreur: "Invitation manquante." }, { status: 400 });
+  try {
+    const inv = await marquerEnvoyee(corps.jeton, corps.prenomConjoint === undefined ? undefined : court(corps.prenomConjoint));
+    if (!inv) return Response.json({ erreur: "Invitation expirée ou introuvable." }, { status: 404 });
+    return Response.json(vueClient(inv));
+  } catch (e) {
+    console.error("[conjoint] envoi", e);
+    return Response.json({ erreur: "Enregistrement impossible." }, { status: 500 });
   }
 }
 

@@ -157,6 +157,7 @@ function ChatAnne({
 
   // Invitation du conjoint : on suit sa réponse (toutes les 15 s tant qu'il n'a pas répondu).
   const [invitation, setInvitation] = useState<EtatInvitation | null>(null);
+  const [invitationChargee, setInvitationChargee] = useState(false);
   useEffect(() => {
     let actif = true;
     let minuteur: ReturnType<typeof setTimeout> | undefined;
@@ -165,6 +166,7 @@ function ChatAnne({
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null);
       if (!actif) return;
+      setInvitationChargee(true);
       if (d) setInvitation(d);
       if (d && !d.repondu) minuteur = setTimeout(suivre, 15_000);
     };
@@ -348,9 +350,9 @@ function ChatAnne({
                             <InvitationConjoint
                               key={i}
                               projetId={projetId}
-                              connecte={connecte}
                               existante={invitation}
-                              onCreee={setInvitation}
+                              chargee={invitationChargee}
+                              onMaj={setInvitation}
                             />
                           );
                         if (
