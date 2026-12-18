@@ -19,6 +19,10 @@ export const ligneMonLit = z.object({
 });
 
 export const etatMonLit = z.object({
+  retient: z
+    .string()
+    .optional()
+    .describe("Ce que tu retiens de la DERNIÈRE réponse du client, en quelques mots et avec SES mots, ex. « résidence secondaire, à deux ». Affiché sous sa réponse : « Anne retient : … »."),
   profil: z
     .object({
       probleme: z.string().optional().describe("Ce qui ne va pas avec la literie actuelle"),

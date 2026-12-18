@@ -345,7 +345,7 @@ export function PanneauMonLit({
             {profil.length > 0 && (
               <details className="rounded-2xl border border-linen bg-white px-4 py-3">
                 <summary className="cursor-pointer text-[11px] font-medium tracking-[0.16em] text-gold-deep">
-                  CE QU&apos;ANNE A COMPRIS
+                  ANNE RETIENT
                 </summary>
                 <dl className="mt-3 space-y-1.5 text-sm">
                   {profil.map(([k, v]) => (

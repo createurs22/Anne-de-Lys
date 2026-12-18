@@ -29,8 +29,8 @@ const SUGGESTIONS = [
 ];
 
 const ACCUEIL_JOUR = [
-  "Bonjour, je suis Anne de Lys, conseillère en literie.",
-  "Je suis une IA, formée par des experts qui cumulent 25 ans en boutiques de marque. En une minute, nous allons trouver le lit qui vous va.",
+  "Bonjour, je suis Anne de Lys, une IA, conseillère en literie formée par des experts qui cumulent 25 ans en boutiques de marque.",
+  "En une minute, nous allons trouver le lit qui vous va.",
   "Qu'est-ce qui vous amène aujourd'hui ?",
 ];
 const ACCUEIL_SOIR = [
@@ -63,9 +63,13 @@ function dernierEtat(messages: UIMessage[]): EtatMonLit | undefined {
 }
 
 // Mise en forme légère : **gras** et retours à la ligne.
+// Message qui porte une présentation : le texte écrit à côté la répéterait (message en double vu au test du 18/12).
+const contientPresentation = (m: UIMessage) =>
+  m.parts.some((p) => p.type === "tool-presenter_deballe" || p.type === "tool-presenter_recommandation");
+
 function Texte({ texte }: { texte: string }) {
   return (
-    <>
+    <div className="mb-2 rounded-[20px] rounded-tl-md border border-linen bg-white px-4 py-3">
       {texte.split(/\n{2,}/).map((para, i) => (
         <p key={i} className="mb-3 last:mb-0">
           {para.split(/(\*\*[^*]+\*\*)/g).map((bout, k) =>
@@ -86,7 +90,7 @@ function Texte({ texte }: { texte: string }) {
           )}
         </p>
       ))}
-    </>
+    </div>
   );
 }
 
@@ -205,6 +209,19 @@ function ChatAnne({
     setPrecision(false);
   };
 
+  // « Anne retient : … » : ce qu'Anne a retenu de la réponse du client (champ retient de mettre_a_jour_mon_lit).
+  const retenuApres = (idx: number) => {
+    const suivant = messages[idx + 1];
+    if (!suivant || suivant.role !== "assistant") return null;
+    for (const pt of suivant.parts) {
+      const r = (pt as { type: string; input?: { retient?: string } }).type === "tool-mettre_a_jour_mon_lit"
+        ? (pt as { input?: { retient?: string } }).input?.retient
+        : undefined;
+      if (r) return r.replace(/\.?$/, ".");
+    }
+    return null;
+  };
+
   // Déballe : présentation en cours (une seule à la fois). Si le client écrit, elle se met en pause ; « Je reprends ? ».
   const [deballeFinie, setDeballeFinie] = useState(true);
   const [repris, setRepris] = useState(false);
@@ -255,7 +272,7 @@ function ChatAnne({
             {messages.length === 0 && (
               <div className="flex gap-3">
                 <AvatarAnne />
-                <div className="text-[15px] leading-relaxed text-graphite">
+                <div className="rounded-[20px] rounded-tl-md border border-linen bg-white px-4 py-3 text-[15px] leading-relaxed text-graphite">
                   {(soir ? ACCUEIL_SOIR : ACCUEIL_JOUR).map((ligne) => (
                     <p key={ligne} className="mb-3 last:mb-0">
                       {ligne}
@@ -268,17 +285,21 @@ function ChatAnne({
             <div className="space-y-6">
               {messages.map((m, idx) =>
                 m.role === "user" ? (
-                  <div key={m.id} className="flex justify-end">
+                  <div key={m.id} className="flex flex-col items-end gap-1">
                     <div className="max-w-[85%] rounded-2xl rounded-br-md bg-navy px-4 py-2.5 text-[15px] leading-relaxed text-ivory">
                       {m.parts.map((p, i) => (p.type === "text" ? <span key={i}>{p.text}</span> : null))}
                     </div>
+                    {retenuApres(idx) && (
+                      <p className="adl-entree max-w-[85%] text-right text-xs text-graphite">Anne retient : {retenuApres(idx)}</p>
+                    )}
                   </div>
                 ) : (
                   <div key={m.id} className="flex gap-3">
                     <AvatarAnne />
                     <div className="min-w-0 flex-1 text-[15px] leading-relaxed text-graphite">
                       {m.parts.map((p, i) => {
-                        if (p.type === "text") return <Texte key={i} texte={p.text} />;
+                        if (p.type === "text")
+                          return contientPresentation(m) ? null : <Texte key={i} texte={p.text} />;
                         if (p.type === "tool-poser_question") {
                           const q = (p as { input?: Question }).input;
                           if (!q) return null;

@@ -45,7 +45,7 @@ function Analyse({ lignes, onFini, onPasser }: { lignes: Recommandation["analyse
       {fini && (
         <div className="adl-entree mt-5 flex flex-col gap-3">
           <p className="font-serif text-[32px] leading-tight text-navy">
-            J&apos;ai trouvé <i>votre lit.</i>
+            Voici ce que <i>je vous conseille.</i>
           </p>
           <button onClick={onFini} className="min-h-11 rounded-full bg-navy text-sm font-medium text-ivory">
             Le découvrir
@@ -84,7 +84,7 @@ function Revelation({
       {(p.photoAmbiance || p.photo) && <PhotoProduit produit={p} ambiance className="aspect-[4/3] md:aspect-auto md:min-h-full" />}
       <div className="flex flex-col gap-4 p-5">
         <p className="font-serif text-[24px] leading-snug text-navy">
-          Voici le lit que je vous recommande{reco.prenom ? `, ${reco.prenom}` : ""}.
+          Voici ce que je vous conseille{reco.prenom ? `, ${reco.prenom}` : ""}.
         </p>
         <div>
           <p className="mb-2 inline-block rounded-full border border-gold px-3 py-1 text-[11px] font-medium tracking-[0.18em] text-gold-deep">

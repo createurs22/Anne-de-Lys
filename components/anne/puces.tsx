@@ -26,9 +26,13 @@ export function Puces({
 }) {
   const liste = reponses.filter((r) => r?.libelle).slice(0, 5);
   return (
-    <div className="my-2">
-      {question && <p className="mb-3 font-serif text-[24px] leading-snug text-navy">{question}</p>}
-      <div className="grid gap-2 sm:grid-cols-2">
+    <div className="my-1">
+      {question && (
+        <p className="rounded-[20px] rounded-tl-md border border-linen bg-white px-4 py-3 text-[15px] leading-relaxed text-navy">
+          {question}
+        </p>
+      )}
+      <div className={cn("grid gap-2 sm:grid-cols-2", question && "mt-2")}>
         {liste.map((r, i) => {
           const estChoisie = choisie === r.libelle;
           return (
@@ -38,7 +42,7 @@ export function Puces({
               onClick={() => onChoisir(r.libelle)}
               style={{ animationDelay: `${i * 80}ms` }}
               className={cn(
-                "adl-entree group flex min-h-11 items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-[opacity,border-color,background-color] duration-300",
+                "adl-entree group flex min-h-11 items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 text-left transition-[opacity,border-color,background-color] duration-300",
                 active && "border-linen bg-white hover:border-gold",
                 !active && estChoisie && "border-navy bg-navy text-ivory",
                 !active && !estChoisie && "border-linen bg-white opacity-40"
@@ -66,7 +70,7 @@ export function Puces({
       {active && onPreciser && liste.length > 0 && (
         <button
           onClick={onPreciser}
-          className="mt-3 inline-flex min-h-11 items-center gap-1.5 text-sm text-gold-deep underline-offset-4 hover:underline"
+          className="mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm text-gold-deep underline-offset-4 hover:underline"
         >
           <PenLine className="size-3.5" aria-hidden />
           {libellePreciser}

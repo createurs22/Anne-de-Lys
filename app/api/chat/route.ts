@@ -175,7 +175,7 @@ export async function POST(req: Request) {
           capitonneMain: z.object({ produit: z.boolean(), montee: z.boolean().optional() }),
           label: z.object({ produit: z.string().optional(), montee: z.string().optional() }).describe("Label, ex. « Origine France Garantie », seulement s'il existe"),
           textes: z.object({
-            analyse: z.string().describe("M1 : ce que le client a dit → ce qu'il lui faut. Finir par « J'ai votre lit. »"),
+            analyse: z.string().describe("M1 : ce que le client a dit → ce qu'il lui faut. Finir par « Voici ce que je vous conseille. » (jamais « J'ai votre lit »)"),
             marque: z.string().describe("M2 : la marque et son atelier (faits d'Epeda, cités comme tels)"),
             pedagogie: z.string().describe("M3 : les zones de confort, zone bassin renforcée"),
             technologie: z.string().describe("M4 : la technologie (ressorts ensachés, carénage…)"),
