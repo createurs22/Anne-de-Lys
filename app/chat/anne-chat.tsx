@@ -14,7 +14,8 @@ import { Puces, type Puce } from "@/components/anne/puces";
 import { InvitationConjoint } from "@/components/anne/conjoint/invitation";
 import { DeuxProfils, resumePourAnne } from "@/components/anne/conjoint/deux-profils";
 import type { EtatInvitation } from "@/lib/conjoint";
-import type { Presentation, Recommandation } from "@/lib/recommandation";
+import type { Deballe, Presentation, Recommandation } from "@/lib/recommandation";
+import { DeballeAnne } from "@/components/anne/deballe/deballe";
 import { dimensionLisible, type VueProduit } from "@/lib/vue-produit";
 import { PresentationRecommandation } from "@/components/anne/reco/recommandation";
 
@@ -199,9 +200,20 @@ function ChatAnne({
     const t = texte.trim();
     if (!t || occupe) return;
     sendMessage({ text: t });
+    setRepris(false);
     setSaisie("");
     setPrecision(false);
   };
+
+  // Déballe : présentation en cours (une seule à la fois). Si le client écrit, elle se met en pause ; « Je reprends ? ».
+  const [deballeFinie, setDeballeFinie] = useState(true);
+  const [repris, setRepris] = useState(false);
+  const surEtatDeballe = setDeballeFinie;
+  const indexDeballe = messages.findLastIndex((m) =>
+    m.parts.some((pt) => pt.type === "tool-presenter_deballe" && (pt as { state?: string }).state === "output-available")
+  );
+  const deballeInterrompue = indexDeballe >= 0 && indexDeballe < messages.length - 1;
+  const deballeEnPause = deballeInterrompue && !deballeFinie && !repris;
 
   // « C'est celui-là » : le matelas entre dans « Mon lit » (Anne le confirme avec choisi: true).
   const choisirProduit = (p: VueProduit) =>
@@ -283,6 +295,21 @@ function ChatAnne({
                             />
                           );
                         }
+                        if (p.type === "tool-presenter_deballe") {
+                          const sortie = (p as { state?: string; output?: Deballe | { ok: false } }).output;
+                          if (!sortie || !sortie.ok || idx !== indexDeballe) return null;
+                          return (
+                            <DeballeAnne
+                              key={i}
+                              d={sortie}
+                              enDirect={idx === messages.length - 1}
+                              enPause={deballeInterrompue && !repris}
+                              onEtat={surEtatDeballe}
+                              onChoisir={choisirProduit}
+                              onQuestion={preciser}
+                            />
+                          );
+                        }
                         if (p.type === "tool-presenter_recommandation") {
                           const sortie = (p as { state?: string; output?: Recommandation | { ok: false } }).output;
                           if (!sortie || !sortie.ok) return null;
@@ -337,6 +364,17 @@ function ChatAnne({
                 />
               )}
 
+              {deballeEnPause && status === "ready" && (
+                <div className="flex justify-center">
+                  <button
+                    onClick={() => setRepris(true)}
+                    className="min-h-11 rounded-full border border-gold bg-white px-5 text-sm text-navy"
+                  >
+                    Je reprends la présentation ?
+                  </button>
+                </div>
+              )}
+
               {(status === "submitted" || rechercheEnCours) && (
                 <AnneEcrit texte={rechercheEnCours ? "Anne consulte le catalogue" : "Anne écrit"} />
               )}
@@ -389,7 +427,13 @@ function ChatAnne({
                   }
                 }}
                 rows={1}
-                placeholder={precision ? "Dites-en plus à Anne avec vos mots…" : "Écrivez à Anne…"}
+                placeholder={
+                  indexDeballe >= 0 && !deballeFinie
+                    ? "Une question ? Je vous écoute."
+                    : precision
+                      ? "Dites-en plus à Anne avec vos mots…"
+                      : "Écrivez à Anne…"
+                }
                 aria-label="Votre message à Anne"
                 className="max-h-40 min-h-[40px] flex-1 resize-none bg-transparent py-2 text-[15px] text-navy outline-none placeholder:text-muted-foreground"
               />
