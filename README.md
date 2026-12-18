@@ -34,3 +34,10 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Services (Vercel)
+
+- **Upstash Redis** (`KV_REST_API_URL`, `KV_REST_API_TOKEN`) : comptes clients, jetons de connexion, projets (`adl:*`).
+- **Resend** (`RESEND_API_KEY`) : e-mails de connexion, envoyés depuis anne@annedelys.fr (domaine vérifié via les DNS OVH).
+- **SESSION_SECRET** : signature du cookie de session.
+- **AI Gateway** : modèle d'Anne (`ANNE_MODEL`, par défaut anthropic/claude-sonnet-5.5).
