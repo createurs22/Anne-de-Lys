@@ -122,6 +122,53 @@ function CarteProduitDeballe({ p, capitonne, onFiche }: { p: VueProduit; capiton
   );
 }
 
+// Le face-à-face en photos (test du 18/12/2026) : le client choisit en touchant une carte.
+function FaceAFacePhotos({
+  d,
+  choisi,
+  onChoisir,
+}: {
+  d: Deballe;
+  choisi: string | null;
+  onChoisir: (p: VueProduit) => void;
+}) {
+  const cartes = [
+    { p: d.produit, zones: d.zones.produit },
+    ...(d.montee ? [{ p: d.montee, zones: d.zones.montee }] : []),
+  ];
+  return (
+    <div className={cartes.length > 1 ? "grid grid-cols-2 gap-2" : "max-w-[220px]"}>
+      {cartes.map(({ p, zones }) => {
+        const estChoisi = choisi === p.ref;
+        return (
+          <button
+            key={p.ref}
+            onClick={() => onChoisir(p)}
+            disabled={!!choisi}
+            aria-pressed={estChoisi}
+            aria-label={`Choisir le ${p.nom}`}
+            className={
+              "flex flex-col overflow-hidden rounded-[20px] border bg-white text-left transition-[border-color,opacity] duration-300 " +
+              (estChoisi ? "border-navy ring-2 ring-navy" : choisi ? "border-linen opacity-50" : "border-linen hover:border-gold")
+            }
+          >
+            {p.photo ? <PhotoProduit produit={p} className="aspect-square w-full" sizes="45vw" /> : <span className="aspect-square w-full bg-ivory" />}
+            <span className="flex flex-1 flex-col gap-0.5 p-3">
+              <MarqueProduit produit={p} className="text-[11px]" />
+              <span className="font-serif text-[24px] leading-tight text-navy">{p.nom}</span>
+              <span className="text-xs text-graphite">
+                {[p.epaisseurCm && `${p.epaisseurCm} cm`, zones && `${zones} zones`].filter(Boolean).join(" · ")}
+              </span>
+              {p.prix !== null && <span className="mt-1 text-[15px] font-medium text-navy">{euros(p.prix)}</span>}
+              <span className="mt-2 text-xs text-gold-deep">{estChoisi ? "Votre choix" : "Toucher pour choisir"}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function Bouton({ children, onClick, plein = false }: { children: React.ReactNode; onClick: () => void; plein?: boolean }) {
   return (
     <button
@@ -157,6 +204,7 @@ export function DeballeAnne({
   const [phase, setPhase] = useState<"ecrit" | "texte" | "visuel">(enDirect ? "ecrit" : "visuel");
   const [continueApresArret, setContinueApresArret] = useState(!enDirect);
   const [fiche, setFiche] = useState<VueProduit | null>(null);
+  const [choisi, setChoisi] = useState<string | null>(null);
   const finRef = useRef<HTMLDivElement>(null);
   const fini = vus >= total && phase === "visuel";
   const courant = d.messages[vus - 1];
@@ -215,15 +263,16 @@ export function DeballeAnne({
       case "montee":
         return null; // l'encart est dans la bulle
       case "choix":
-        return enDirect || !enPause ? (
-          <div className="flex flex-wrap gap-2">
-            <Bouton plein onClick={() => onChoisir(d.produit)}>
-              C&apos;est le {d.produit.nom}
-            </Bouton>
-            {d.montee && <Bouton onClick={() => onChoisir(d.montee!)}>Je prends le {d.montee.nom}</Bouton>}
-            <Bouton onClick={onQuestion}>J&apos;ai une question</Bouton>
-          </div>
-        ) : null;
+        return (
+          <FaceAFacePhotos
+            d={d}
+            choisi={choisi}
+            onChoisir={(p) => {
+              setChoisi(p.ref);
+              onChoisir(p);
+            }}
+          />
+        );
       default:
         return null;
     }
