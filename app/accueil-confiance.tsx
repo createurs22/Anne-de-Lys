@@ -59,19 +59,19 @@ const MAISONS = [
   {
     nom: "Epeda",
     logo: { src: "/marques/epeda.png", h: "h-16" },
-    metier: "Matelas & sommiers",
+    metier: "Literie",
     texte: "Les ressorts ensachés cousus un par un, la référence du haut de gamme. Atelier à Criquebeuf-sur-Seine, en Normandie.",
   },
   {
     nom: "Bultex",
     logo: { src: "/marques/bultex.png", h: "h-[72px]" },
-    metier: "Matelas",
+    metier: "Literie",
     texte: "La mousse haute résilience qui garde sa tenue nuit après nuit. Fabriqués à Noyen-sur-Sarthe.",
   },
   {
     nom: "Mérinos",
     logo: { src: "/marques/merinos.png", h: "h-[72px]" },
-    metier: "Matelas & sommiers",
+    metier: "Literie",
     texte: "Des lits simples et bien faits, pour un premier grand lit comme pour la chambre d'amis. Fabriqués à Vesoul, en Haute-Saône.",
   },
   {
