@@ -15,6 +15,7 @@ import { InvitationConjoint } from "@/components/anne/conjoint/invitation";
 import { DeuxProfils, resumePourAnne } from "@/components/anne/conjoint/deux-profils";
 import type { EtatInvitation } from "@/lib/conjoint";
 import { INVITATION_CONJOINT } from "@/lib/fonctionnalites";
+import { EnvoiRecap } from "@/components/anne/recap/envoi-recap";
 import type { Deballe, Presentation, Recommandation } from "@/lib/recommandation";
 import { DeballeAnne } from "@/components/anne/deballe/deballe";
 import { dimensionLisible, type VueProduit } from "@/lib/vue-produit";
@@ -347,6 +348,8 @@ function ChatAnne({
                             />
                           );
                         }
+                        if (p.type === "tool-envoyer_recapitulatif")
+                          return <EnvoiRecap key={i} etat={etat} nom={nomLit || undefined} />;
                         if (p.type === "tool-inviter_conjoint" && INVITATION_CONJOINT)
                           return (
                             <InvitationConjoint

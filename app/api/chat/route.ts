@@ -229,6 +229,12 @@ export async function POST(req: Request) {
           };
         },
       }),
+      envoyer_recapitulatif: tool({
+        description:
+          "Affiche le bouton d'envoi du récapitulatif de « Mon lit » (lien en lecture seule, valable 30 jours) que le client transmet lui-même, par exemple à son conjoint. À appeler quand il doit en parler à quelqu'un ou demande le récapitulatif, après ta phrase courte.",
+        inputSchema: z.object({}),
+        execute: async () => ({ ok: true, note: "Bouton d'envoi affiché." }),
+      }),
       // L'outil d'invitation n'existe que si l'interrupteur est allumé.
       ...(INVITATION_CONJOINT
         ? {
