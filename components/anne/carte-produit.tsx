@@ -1,5 +1,7 @@
 // Carte produit dans le chat : photo, collection, nom, dimension · épaisseur, prix, une ligne « pourquoi ».
 // Jamais d'étoiles, de prix barré, de pourcentage de remise ni de « stock limité ».
+// Photos servies telles quelles (WebP déjà léger) : l'optimiseur d'images de Next se heurterait
+// à la protection par mot de passe du site (proxy.ts) pendant la phase de test.
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
@@ -20,7 +22,7 @@ export function PhotoProduit({
   if (!src) return null;
   return (
     <div className={cn("relative overflow-hidden bg-ivory", className)}>
-      <Image src={src} alt={`${produit.nom}, ${produit.marque} ${produit.collection}`} fill sizes={sizes} className="object-contain" />
+      <Image src={src} alt={`${produit.nom}, ${produit.marque} ${produit.collection}`} fill sizes={sizes} unoptimized className="object-contain" />
     </div>
   );
 }

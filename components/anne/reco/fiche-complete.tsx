@@ -72,7 +72,7 @@ export function FicheComplete({
             <div className="flex flex-col gap-4">
               {produit.photoCoupe && (
                 <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-white">
-                  <Image src={produit.photoCoupe} alt={`${produit.nom} en coupe`} fill sizes="(max-width: 640px) 90vw, 560px" className="object-contain" />
+                  <Image src={produit.photoCoupe} alt={`${produit.nom} en coupe`} fill sizes="(max-width: 640px) 90vw, 560px" unoptimized className="object-contain" />
                 </div>
               )}
               {points.length > 0 && (

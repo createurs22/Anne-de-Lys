@@ -5,7 +5,7 @@ export function Preuves({ fabriqueEnFrance = true }: { fabriqueEnFrance?: boolea
   const preuves = [
     { grand: "10 ans", petit: "de garantie avec le sommier" },
     { grand: "100", petit: "nuits pour l'adopter" },
-    ...(fabriqueEnFrance ? [{ grand: "Normandie", petit: "fabriqué à Criquebeuf-sur-Seine" }] : []),
+    ...(fabriqueEnFrance ? [{ grand: "France", petit: "fabriqué en Normandie" }] : []),
   ];
   return (
     <div className="grid grid-cols-3 divide-x divide-linen rounded-2xl border border-linen bg-white py-4">
