@@ -32,6 +32,8 @@ export type Produit = {
   photo?: string; // /produits/… (scripts/photos_catalogue.py)
   photoCoupe?: string;
   photoAmbiance?: string;
+  capitonne?: boolean; // scripts/details_catalogue.py
+  garnissage?: { hiver?: string; ete?: string; deuxFaces?: string };
 };
 
 export const CATALOGUE = donnees as unknown as Produit[];

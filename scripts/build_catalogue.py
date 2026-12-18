@@ -113,6 +113,8 @@ res = sorted(produits.values(), key=lambda p: (p["categorie"], p["collection"], 
 sys.path.insert(0, __import__("os").path.dirname(__file__))
 from photos_catalogue import ajouter_photos
 ajouter_photos(res)
+from details_catalogue import ajouter_details
+ajouter_details(res)
 json.dump(res, open(out, "w"), ensure_ascii=False, indent=0)
 c = collections.Counter(p["categorie"] for p in res)
 print(len(res), dict(c))

@@ -15,7 +15,7 @@ export type Recommandation = {
   phraseMonteeGamme?: string;
 };
 
-export type Visuel = "aucun" | "atelier" | "zones" | "coupe" | "produit" | "preuves" | "face_a_face" | "choix";
+export type Visuel = "aucun" | "hotels" | "zones" | "coupe" | "produit" | "reassurance" | "preuves" | "montee" | "choix";
 
 export type MessageDeballe = { n: number; titre: string; texte: string; visuel: Visuel };
 
@@ -27,6 +27,7 @@ export type Deballe = {
   zones: { produit: number; montee?: number };
   capitonneMain: { produit: boolean; montee?: boolean };
   label: { produit?: string; montee?: string };
+  differences?: string; // une ligne : ce que la montée en gamme apporte de plus
   messages: MessageDeballe[];
 };
 

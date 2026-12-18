@@ -93,6 +93,7 @@ export async function POST(req: Request) {
               confort: p.confort,
               epaisseurCm: p.epaisseurCm,
               fabriqueEnFrance: p.fabriqueEnFrance,
+              ...(p.categorie === "matelas" || p.categorie === "pack" ? { capitonne: !!p.capitonne } : {}),
               coloris: p.coloris.length ? `${p.coloris.length} coloris (ex. ${p.coloris.slice(0, 4).join(", ")})` : null,
               description: p.description,
               dimension: dim ?? null,
@@ -172,16 +173,14 @@ export async function POST(req: Request) {
           produitRef: refMatelas.describe("Le choix d'Anne"),
           monteeRef: refMatelas.optional().describe("La montée en gamme"),
           zones: z.object({ produit: z.number().int(), montee: z.number().int().optional() }).describe("Nombre de zones de confort (catalogue)"),
-          capitonneMain: z.object({ produit: z.boolean(), montee: z.boolean().optional() }),
           label: z.object({ produit: z.string().optional(), montee: z.string().optional() }).describe("Label, ex. « Origine France Garantie », seulement s'il existe"),
           textes: z.object({
-            analyse: z.string().describe("M1 : ce que le client a dit → ce qu'il lui faut. Finir par « Voici ce que je vous conseille. » (jamais « J'ai votre lit »)"),
-            marque: z.string().describe("M2 : la marque et son atelier (faits d'Epeda, cités comme tels)"),
+            analyse: z.string().describe("M1 : ce que le client a dit → ce qu'il lui faut, avec SES mots. Finir par « Voici ce que je vous conseille. » (jamais « J'ai votre lit »)"),
+            marque: z.string().optional().describe("M2 : seulement si la marque n'est pas Epeda (pour Epeda, le site a son texte)"),
             pedagogie: z.string().describe("M3 : les zones de confort, zone bassin renforcée"),
-            technologie: z.string().describe("M4 : la technologie (ressorts ensachés, carénage…)"),
-            produit: z.string().describe("M5 : le produit, ses caractéristiques (ressorts toujours avec leur taille) et son prix"),
-            reassurance: z.string().describe("M6 : les 100 nuits, c'est Anne qui s'occupe de l'échange"),
-            montee: z.string().optional().describe("M7 : la montée en gamme, reliée au problème du client, avec son prix"),
+            produit: z.string().describe("M5 : commence par « Je vous conseille le [modèle], un [marque] de la collection [collection]. » puis ses caractéristiques (ressorts toujours avec leur taille, capitonnage SEULEMENT s'il est capitonné) et son prix"),
+            reassurance: z.string().describe("M6 : une phrase courte qui introduit la tranquillité (100 nuits, c'est toi qui t'occupes de l'échange)"),
+            montee: z.string().optional().describe("M7 : UNE ligne de différences de la montée en gamme, ex. « 7 zones, 32 cm, capitonnage fait main »"),
           }),
         }),
         execute: async (e): Promise<Deballe | { ok: false; note: string }> => {
@@ -189,15 +188,32 @@ export async function POST(req: Request) {
           if (!produit) return { ok: false, note: "Produit introuvable." };
           const montee = e.monteeRef ? (vueParRef(e.monteeRef, e.dimension) ?? undefined) : undefined;
           const t = e.textes;
+          const epeda = produit.marque.toLowerCase() === "epeda";
+          // Le capitonnage vient du catalogue, pas du modèle (règle du 18/12/2026).
+          const capitonneMain = { produit: produit.capitonne, montee: montee?.capitonne };
+          const conseil = `Je vous conseille le ${produit.nom}, un ${produit.marque} de la collection ${produit.collection}.`;
+          const texteProduit = /^je vous conseille/i.test(t.produit.trim()) ? t.produit : `${conseil} ${t.produit}`;
+          const reassurance = epeda && ["matelas", "pack", "sommier"].includes(produit.categorie);
           const messages = [
             { n: 1, titre: "L'analyse", texte: t.analyse, visuel: "aucun" as const },
-            { n: 2, titre: "La marque", texte: t.marque, visuel: "atelier" as const },
+            ...(epeda
+              ? [{ n: 2, titre: "La marque", texte: "Je vous emmène chez Epeda. C'est la literie de nombreux grands hôtels : vous dormirez chez vous sur le lit d'un bel hôtel.", visuel: "hotels" as const }]
+              : t.marque
+                ? [{ n: 2, titre: "La marque", texte: t.marque, visuel: "aucun" as const }]
+                : []),
             { n: 3, titre: "La pédagogie", texte: t.pedagogie, visuel: "zones" as const },
-            { n: 4, titre: "La technologie", texte: t.technologie, visuel: "coupe" as const },
-            { n: 5, titre: "Le produit", texte: t.produit, visuel: "produit" as const },
-            { n: 6, titre: "La réassurance", texte: t.reassurance, visuel: "preuves" as const },
-            ...(montee && t.montee ? [{ n: 7, titre: "La montée en gamme", texte: t.montee, visuel: "face_a_face" as const }] : []),
-            { n: 8, titre: "Le choix", texte: montee ? "Lequel vous ressemble ?" : "Il vous ressemble ?", visuel: "choix" as const },
+            { n: 4, titre: "La technologie", texte: "Voici comment est fait un matelas à ressorts ensachés.", visuel: "coupe" as const },
+            { n: 5, titre: "Le produit", texte: texteProduit, visuel: "produit" as const },
+            { n: 6, titre: "La réassurance", texte: t.reassurance, visuel: reassurance ? ("reassurance" as const) : ("aucun" as const) },
+            ...(montee
+              ? [{ n: 7, titre: "La montée en gamme", texte: `Le ${produit.nom} répond à tout ce que vous m'avez dit.`, visuel: "montee" as const }]
+              : []),
+            {
+              n: 8,
+              titre: "Le choix",
+              texte: montee ? "Les deux vous iront. Lequel vous ressemble ?" : `Le ${produit.nom} vous ressemble ?`,
+              visuel: "choix" as const,
+            },
           ];
           return {
             ok: true,
@@ -205,8 +221,9 @@ export async function POST(req: Request) {
             produit,
             montee,
             zones: e.zones,
-            capitonneMain: e.capitonneMain,
+            capitonneMain: { produit: capitonneMain.produit, montee: capitonneMain.montee },
             label: e.label,
+            differences: t.montee,
             messages,
           };
         },

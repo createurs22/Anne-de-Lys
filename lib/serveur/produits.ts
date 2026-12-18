@@ -2,6 +2,14 @@
 import { normaliserDimension, prixPour, produitParRef, type Produit } from "@/lib/catalogue";
 import type { VueProduit } from "@/lib/vue-produit";
 
+const LOGOS: Record<string, string> = {
+  epeda: "/marques/epeda.png",
+  bultex: "/marques/bultex.png",
+  "mérinos": "/marques/merinos.png",
+  merinos: "/marques/merinos.png",
+  drouault: "/marques/drouault.png",
+};
+
 export function vueProduit(p: Produit, dimension?: string): VueProduit {
   const dim = dimension ? normaliserDimension(dimension) : null;
   return {
@@ -19,6 +27,9 @@ export function vueProduit(p: Produit, dimension?: string): VueProduit {
     photo: p.photo ?? null,
     photoCoupe: p.photoCoupe ?? null,
     photoAmbiance: p.photoAmbiance ?? null,
+    logoMarque: LOGOS[p.marque.toLowerCase()] ?? null,
+    capitonne: !!p.capitonne,
+    garnissage: p.garnissage ?? null,
   };
 }
 

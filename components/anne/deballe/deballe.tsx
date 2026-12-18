@@ -4,11 +4,13 @@
 // un message court à la fois, un seul visuel par message. Petit séquenceur côté navigateur :
 // le modèle n'est pas rappelé entre les messages.
 import { useEffect, useRef, useState } from "react";
-import { euros, dimensionLisible, type VueProduit } from "@/lib/vue-produit";
+import { euros, dimensionLisible, phraseGarnissage, type VueProduit } from "@/lib/vue-produit";
 import type { Deballe, MessageDeballe } from "@/lib/recommandation";
 import { AnneEcrit, BulleAnne } from "@/components/anne/bulles";
 import { PhotoProduit } from "@/components/anne/carte-produit";
+import Image from "next/image";
 import { Preuves } from "@/components/anne/preuves";
+import { MarqueProduit } from "@/components/anne/marque-produit";
 import { FicheComplete } from "@/components/anne/reco/fiche-complete";
 import { SchemaCoupe, SchemaZones } from "./schemas";
 
@@ -17,53 +19,78 @@ const mots = (t: string) => t.trim().split(/\s+/).length;
 // Attente avant le message suivant : ~0,3 s par mot + 3 s par visuel, entre 4 et 12 s.
 const attente = (m: MessageDeballe) => Math.min(12_000, Math.max(4_000, mots(m.texte) * 300 + (m.visuel === "aucun" ? 0 : 3_000)));
 
-function FaceAFace({ d }: { d: Deballe }) {
-  if (!d.montee) return null;
-  const a = d.produit;
-  const b = d.montee;
-  const lignes: [string, string, string][] = [
-    ["Collection", a.collection, b.collection],
-    ["Confort", a.confort ?? "—", b.confort ?? "—"],
-    ["Épaisseur", a.epaisseurCm ? `${a.epaisseurCm} cm` : "—", b.epaisseurCm ? `${b.epaisseurCm} cm` : "—"],
-    ["Zones", String(d.zones.produit), d.zones.montee ? String(d.zones.montee) : "—"],
-    ["Capitonnage", d.capitonneMain.produit ? "fait main" : "—", d.capitonneMain.montee ? "fait main" : "—"],
-    ["Label", d.label.produit ?? "—", d.label.montee ?? "—"],
-  ];
+// La réassurance (test du 18/12/2026) : un seul bloc bleu nuit, le seul de la présentation.
+function Reassurance({ p }: { p: VueProduit }) {
   return (
-    <table className="w-full border-separate border-spacing-0 overflow-hidden rounded-2xl border border-linen bg-white text-sm">
-      <caption className="sr-only">
-        {a.nom} et {b.nom} face à face
-      </caption>
-      <thead>
-        <tr>
-          <th className="w-[34%]" />
-          <th scope="col" className="px-3 pb-2 pt-3 text-left font-serif text-[24px] font-normal text-navy">
-            {a.nom}
-          </th>
-          <th scope="col" className="px-3 pb-2 pt-3 text-left font-serif text-[24px] font-normal text-navy">
-            {b.nom}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {lignes.map(([k, va, vb]) => (
-          <tr key={k}>
-            <th scope="row" className="border-t border-linen px-3 py-2 text-left font-normal text-graphite">
-              {k}
-            </th>
-            <td className="border-t border-linen px-3 py-2 text-navy">{va}</td>
-            <td className="border-t border-linen px-3 py-2 text-navy">{vb}</td>
-          </tr>
+    <div className="flex flex-col gap-3 rounded-[20px] bg-navy p-5 text-ivory">
+      <p className="text-[11px] font-medium tracking-[0.18em] text-gold-light">VOUS ÊTES TRANQUILLE</p>
+      <p className="font-serif text-[40px] leading-none">
+        100 nuits <i className="text-gold-light">d&apos;essai</i>
+      </p>
+      <p className="text-[15px] leading-relaxed text-ivory/90">
+        Après 15 jours d&apos;adaptation, si le confort ne vous va pas,{" "}
+        <b className="font-medium text-ivory">c&apos;est moi qui m&apos;occupe de l&apos;échange.</b>
+      </p>
+      <span className="h-px bg-ivory/20" />
+      <p className="text-[15px] text-ivory/90">
+        <b className="font-medium text-ivory">10 ans de garantie</b>, avec le sommier associé.
+      </p>
+      {p.fabriqueEnFrance && (
+        <p className="text-[15px] text-ivory/90">
+          <b className="font-medium text-ivory">Fabriqué en France</b>, en Normandie, à Criquebeuf-sur-Seine.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// La marque : l'hôtellerie d'abord (test du 18/12/2026). Noms en texte, jamais de logos d'hôtels.
+function CarteHotels({ marque, logo }: { marque: string; logo: string | null }) {
+  if (marque.toLowerCase() !== "epeda") return null;
+  return (
+    <div className="flex flex-col gap-3 rounded-[20px] border border-linen bg-white p-5">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[11px] font-medium tracking-[0.18em] text-gold-deep">LA LITERIE DES GRANDS HÔTELS</p>
+        {logo && <Image src={logo} alt="Epeda" width={32} height={32} unoptimized className="size-8 object-contain" />}
+      </div>
+      <p className="font-serif text-[32px] leading-[1.05] text-navy">
+        Près de 4 000 hôtels <i>lui font confiance</i>
+      </p>
+      <p className="text-sm text-graphite">selon Epeda, en France et à l&apos;étranger, dont :</p>
+      <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 font-serif text-[24px] leading-tight text-navy">
+        {["Sofitel", "Oetker Collection", "Accor", "Barrière"].map((h) => (
+          <li key={h}>{h}</li>
         ))}
-        <tr>
-          <th scope="row" className="border-t border-linen px-3 py-3 text-left font-normal text-graphite">
-            {dimensionLisible(d.dimension)}
-          </th>
-          <td className="border-t border-linen px-3 py-3 font-medium text-navy">{a.prix !== null ? euros(a.prix) : "—"}</td>
-          <td className="border-t border-linen px-3 py-3 font-medium text-navy">{b.prix !== null ? euros(b.prix) : "—"}</td>
-        </tr>
-      </tbody>
-    </table>
+      </ul>
+      <p className="border-t border-linen pt-3 text-xs text-graphite">Fabriqué en Normandie, à Criquebeuf-sur-Seine, depuis 1929.</p>
+    </div>
+  );
+}
+
+// La montée en gamme annoncée : un encart à filet or, dans la bulle d'Anne.
+function EncartMeilleur({ d }: { d: Deballe }) {
+  if (!d.montee) return null;
+  return (
+    <div className="mt-3 rounded-2xl border border-gold p-4">
+      <p className="text-[11px] font-medium tracking-[0.18em] text-gold-deep">SI VOUS VOULEZ LE MEILLEUR</p>
+      <MarqueProduit produit={d.montee} className="mt-2" />
+      <div className="mt-1 flex items-baseline justify-between gap-3">
+        <p className="font-serif text-[28px] leading-none text-navy">{d.montee.nom}</p>
+        {d.montee.prix !== null && <p className="text-lg font-medium text-navy">{euros(d.montee.prix)}</p>}
+      </div>
+      {d.differences && <p className="mt-2 text-sm text-graphite">{d.differences}</p>}
+    </div>
+  );
+}
+
+function EcartPrix({ d }: { d: Deballe }) {
+  if (!d.montee || d.montee.prix === null || d.produit.prix === null) return null;
+  const ecart = d.montee.prix - d.produit.prix;
+  return (
+    <p className="pl-12 text-xs text-graphite">
+      Prix en {dimensionLisible(d.dimension)}
+      {ecart > 0 ? `, soit ${euros(ecart)} de plus que le ${d.produit.nom}.` : "."}
+    </p>
   );
 }
 
@@ -79,10 +106,10 @@ function CarteProduitDeballe({ p, capitonne, onFiche }: { p: VueProduit; capiton
         )}
         <div className="mt-1 flex items-end justify-between gap-3">
           <div>
+            <MarqueProduit produit={p} className="mb-1" />
             <p className="font-serif text-[28px] leading-none text-navy">{p.nom}</p>
             <p className="mt-1 text-xs text-graphite">
-              {p.marque} · {p.collection}
-              {p.dimension ? ` · ${dimensionLisible(p.dimension)}` : ""}
+              {[p.dimension && dimensionLisible(p.dimension), p.epaisseurCm && `${p.epaisseurCm} cm`].filter(Boolean).join(" · ")}
             </p>
           </div>
           {p.prix !== null && <p className="text-lg font-medium text-navy">{euros(p.prix)}</p>}
@@ -90,20 +117,6 @@ function CarteProduitDeballe({ p, capitonne, onFiche }: { p: VueProduit; capiton
         <button onClick={onFiche} className="mt-2 min-h-11 self-start text-sm text-gold-deep underline underline-offset-4">
           Voir la fiche
         </button>
-      </div>
-    </div>
-  );
-}
-
-function Atelier({ marque }: { marque: string }) {
-  if (marque.toLowerCase() !== "epeda") return null;
-  return (
-    <div className="flex items-center gap-4 rounded-[20px] border border-linen bg-ivory p-4">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/anne-de-lys-embleme-or.svg" alt="" className="size-14 shrink-0 opacity-80" />
-      <div>
-        <p className="font-serif text-[24px] leading-tight text-navy">L&apos;atelier de Criquebeuf-sur-Seine</p>
-        <p className="mt-1 text-xs text-graphite">Hôtels équipés selon Epeda : Sofitel, Pullman, MGallery, Mama Shelter, InterContinental…</p>
       </div>
     </div>
   );
@@ -187,18 +200,20 @@ export function DeballeAnne({
 
   const visuel = (m: MessageDeballe) => {
     switch (m.visuel) {
-      case "atelier":
-        return <Atelier marque={d.produit.marque} />;
+      case "hotels":
+        return <CarteHotels marque={d.produit.marque} logo={d.produit.logoMarque} />;
       case "zones":
         return <SchemaZones zones={d.zones.produit} collection={`Collection ${d.produit.collection}`} />;
       case "coupe":
-        return <SchemaCoupe capitonneMain={d.capitonneMain.produit} />;
+        return <SchemaCoupe capitonne={d.produit.capitonne} garnissage={phraseGarnissage(d.produit.garnissage)} />;
       case "produit":
-        return <CarteProduitDeballe p={d.produit} capitonne={d.capitonneMain.produit} onFiche={() => setFiche(d.produit)} />;
+        return <CarteProduitDeballe p={d.produit} capitonne={d.produit.capitonne} onFiche={() => setFiche(d.produit)} />;
+      case "reassurance":
+        return <Reassurance p={d.produit} />;
       case "preuves":
         return <Preuves fabriqueEnFrance={d.produit.fabriqueEnFrance} />;
-      case "face_a_face":
-        return <FaceAFace d={d} />;
+      case "montee":
+        return null; // l'encart est dans la bulle
       case "choix":
         return enDirect || !enPause ? (
           <div className="flex flex-wrap gap-2">
@@ -233,7 +248,9 @@ export function DeballeAnne({
                 {m.n} · {m.titre}
               </p>
               <p>{m.texte}</p>
+              {m.visuel === "montee" && (!estCourant || phase === "visuel") && <EncartMeilleur d={d} />}
             </BulleAnne>
+            {m.visuel === "montee" && (!estCourant || phase === "visuel") && <EcartPrix d={d} />}
             {(!estCourant || phase === "visuel") && m.visuel !== "aucun" && (
               <div className="adl-entree pl-12">{visuel(m)}</div>
             )}

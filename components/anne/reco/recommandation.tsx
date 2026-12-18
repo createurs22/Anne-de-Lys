@@ -11,6 +11,7 @@ import { CarteProduit, PhotoProduit, sousTitreProduit } from "@/components/anne/
 import { EchelleConfort } from "@/components/anne/echelle-confort";
 import { Preuves } from "@/components/anne/preuves";
 import { FicheComplete } from "./fiche-complete";
+import { MarqueProduit } from "@/components/anne/marque-produit";
 
 const reduit = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -90,9 +91,7 @@ function Revelation({
           <p className="mb-2 inline-block rounded-full border border-gold px-3 py-1 text-[11px] font-medium tracking-[0.18em] text-gold-deep">
             LE CHOIX D&apos;ANNE
           </p>
-          <p className="text-xs text-graphite">
-            {p.marque} · Collection {p.collection}
-          </p>
+          <MarqueProduit produit={p} className="mb-1" />
           <p className="font-serif text-[40px] leading-none text-navy">{p.nom}</p>
           <p className="mt-1 text-sm text-graphite">
             {p.categorie === "matelas" ? "Matelas " : ""}

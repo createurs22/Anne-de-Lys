@@ -93,79 +93,55 @@ export function SchemaZones({ zones, collection }: { zones: number; collection?:
   );
 }
 
-export function SchemaCoupe({ capitonneMain = true }: { capitonneMain?: boolean }) {
-  const ressorts: { x: number; d: string }[] = [];
-  for (let x = 66; x + 30 <= 576; x += 34) {
-    const cx = x + 15;
-    let d = `M${cx - 9} 118`;
-    for (let i = 0; i < 6; i++) {
-      const y = 118 + i * 16;
-      d += ` L${cx + 9} ${y + 8} L${cx - 9} ${y + 16}`;
-    }
-    ressorts.push({ x, d });
-  }
-  const capitons: number[] = [];
-  for (let x = 100; x <= 540; x += 55) capitons.push(x);
-  const reperes = [
-    { n: "1", x: 155, y: 57, y2: 18 },
-    { n: "2", x: 300, y: 85, y2: 18 },
-    { n: "3", x: 451, y: 160, y2: 284 },
-    { n: "4", x: 50, y: 160, y2: 284 },
-  ];
-  const legende = [
-    capitonneMain
-      ? ["1 · Capitonnage fait main", "les deux faces sont nouées, elles ne bougent pas"]
-      : ["1 · Plateau de confort", "le premier contact avec le matelas"],
-    ["2 · Garnissage", "la matière de confort, sous la surface"],
-    ["3 · Ressorts ensachés", "chacun dans son sachet, il travaille seul"],
-    ["4 · Carénage intégral", "un caisson de mousse tient tout le plateau"],
+// La coupe, refaite après le test du 18/12/2026 : annoncée par Anne, lue « De haut en bas »,
+// une ligne par couche (numéro, petit dessin, nom, matière). La couche 1 dépend du modèle.
+function Dessin({ couche }: { couche: number }) {
+  return (
+    <svg viewBox="0 0 56 32" aria-hidden className="h-8 w-14 shrink-0">
+      <rect x="2" y="4" width="52" height="24" rx="5" fill={LIN} stroke="#E1DCD2" />
+      {couche === 1 && (
+        <>
+          <path d="M4 12 Q16 20 28 12 T52 12" fill="none" stroke={NAVY} strokeWidth="1.4" />
+          {[16, 40].map((x) => (
+            <circle key={x} cx={x} cy="16" r="2" fill="#A68234" />
+          ))}
+        </>
+      )}
+      {couche === 11 && <path d="M4 14 Q14 10 24 14 T44 14 T56 14" fill="none" stroke={NAVY} strokeWidth="1.4" />}
+      {couche === 2 && [10, 20, 30, 40].map((x) => <circle key={x} cx={x + 3} cy="16" r="4" fill="none" stroke={NAVY} strokeWidth="1.2" />)}
+      {couche === 3 &&
+        [9, 21, 33, 45].map((x) => (
+          <path key={x} d={`M${x - 3} 8 L${x + 3} 11 L${x - 3} 14 L${x + 3} 17 L${x - 3} 20 L${x + 3} 23`} fill="none" stroke={NAVY} strokeWidth="1.2" />
+        ))}
+      {couche === 4 && <rect x="6" y="8" width="44" height="16" rx="3" fill="none" stroke={NAVY} strokeWidth="2.2" />}
+    </svg>
+  );
+}
+
+export function SchemaCoupe({ capitonne, garnissage }: { capitonne: boolean; garnissage?: string | null }) {
+  const couches = [
+    capitonne
+      ? { dessin: 1, nom: "Le capitonnage", matiere: "Noué à la main : les couches restent en place, le confort dure." }
+      : { dessin: 11, nom: "Le tissu de surface", matiere: "Le premier contact : un tissu stretch, souple, qui suit le corps." },
+    { dessin: 2, nom: "Le garnissage", matiere: garnissage ? `${garnissage}.` : "La matière de confort, sous le tissu." },
+    { dessin: 3, nom: "Les ressorts ensachés", matiere: "Chacun dans son sachet : il travaille seul." },
+    { dessin: 4, nom: "Le carénage intégral", matiere: "Le caisson de mousse qui tient tout le plateau." },
   ];
   return (
-    <figure className="m-0 flex flex-col gap-3 rounded-[18px] border border-linen bg-white px-4 pb-3.5 pt-4">
+    <figure className="m-0 flex flex-col gap-3 rounded-[18px] border border-linen bg-white px-4 pb-4 pt-4">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="font-serif text-[26px] leading-none text-navy">Le matelas en coupe</span>
-        <span className="text-[11px] tracking-[0.18em] text-gold-deep">RESSORTS ENSACHÉS</span>
+        <span className="text-[11px] tracking-[0.18em] text-gold-deep">DE HAUT EN BAS</span>
       </figcaption>
-      <svg
-        viewBox="0 0 640 300"
-        role="img"
-        aria-label="Coupe d'un matelas : capitonnage en surface, garnissage, plateau de ressorts ensachés enfermé dans un caisson de mousse, le carénage intégral"
-        className="block h-auto w-full"
-      >
-        <rect x="40" y="96" width="560" height="140" rx="10" fill="#E1DCD2" stroke={NAVY} strokeWidth="1.4" />
-        <rect x="60" y="106" width="520" height="120" rx="4" fill="#FFFFFF" stroke="#C9C0AE" strokeWidth="1" />
-        {ressorts.map((r) => (
-          <g key={r.x}>
-            <rect x={r.x} y="112" width="30" height="108" rx="12" fill={LIN} stroke="#D9D2C3" strokeWidth="1" />
-            <path d={r.d} fill="none" stroke={NAVY} strokeWidth="1.2" strokeLinecap="round" />
-          </g>
-        ))}
-        <path d="M44 96 L44 84 C44 78 48 74 54 74 L586 74 C592 74 596 78 596 84 L596 96 Z" fill="#F1EDE4" stroke={NAVY} strokeWidth="1.2" />
-        <path d="M40 74 C40 50 48 44 64 44 L576 44 C592 44 600 50 600 74 Z" fill="#FFFFFF" stroke={NAVY} strokeWidth="1.4" />
-        {capitonneMain &&
-          capitons.map((x) => (
-            <g key={x}>
-              <path d={`M${x - 27} 46 Q${x} 64 ${x + 27} 46`} fill="none" stroke="#D9D2C3" strokeWidth="1" />
-              <circle cx={x} cy="57" r="2.6" fill="#A68234" />
-            </g>
-          ))}
-        <path d="M44 236 L44 248 C44 254 48 258 54 258 L586 258 C592 258 596 254 596 248 L596 236 Z" fill="#F1EDE4" stroke={NAVY} strokeWidth="1.2" />
-        {reperes.map((p) => (
-          <g key={p.n}>
-            <line x1={p.x} y1={p.y} x2={p.x} y2={p.y2} stroke="#A68234" strokeWidth="1" />
-            <circle cx={p.x} cy={p.y2} r="11" fill={NAVY} />
-            <text x={p.x} y={p.y2 + 4} textAnchor="middle" fontSize="12" fill={LIN} fontFamily="var(--font-jost), sans-serif">
-              {p.n}
-            </text>
-          </g>
-        ))}
-      </svg>
-      <ol className="m-0 grid list-none grid-cols-2 gap-x-3.5 gap-y-2 p-0 text-xs leading-snug text-graphite">
-        {legende.map(([t, d]) => (
-          <li key={t}>
-            <b className="font-medium text-navy">{t}</b>
-            <br />
-            {d}
+      <ol className="m-0 flex list-none flex-col divide-y divide-linen p-0">
+        {couches.map((c, i) => (
+          <li key={c.nom} className="flex items-center gap-3 py-2.5">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-navy text-xs text-ivory">{i + 1}</span>
+            <Dessin couche={c.dessin} />
+            <span className="min-w-0 text-sm leading-snug">
+              <b className="block font-medium text-navy">{c.nom}</b>
+              <span className="text-graphite">{c.matiere}</span>
+            </span>
           </li>
         ))}
       </ol>

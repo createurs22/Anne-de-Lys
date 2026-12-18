@@ -24,11 +24,12 @@ MATELAS = {
 # Photos HD détourées (prioritaires)
 HD = {
     "matelas": {"bassinot": "chaillot", "chaillot": "chaillot", "marquette": "broadway", "broadway": "broadway",
-                "calliste": "calliste"},
+                "calliste": "calliste", "galactique": "calliste"},  # Calliste = Galactique à l'œil (Alex, 18/12)
     "sommier": {"suite": "suite", "laiton": "laiton", "celeste": "celeste"},
 }
 HD_COUPE = {"bassinot": "chaillot-coupe", "chaillot": "chaillot-coupe"}
-HD_AMBIANCE = {"bassinot": "chaillot-ensemble", "chaillot": "chaillot-ensemble", "calliste": "calliste-ensemble"}
+HD_AMBIANCE = {"bassinot": "chaillot-ensemble", "chaillot": "chaillot-ensemble", "calliste": "calliste-ensemble",
+               "galactique": "calliste-ensemble"}
 
 
 def existe(nom):

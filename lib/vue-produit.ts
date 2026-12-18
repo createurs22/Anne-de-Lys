@@ -16,7 +16,17 @@ export type VueProduit = {
   photo: string | null;
   photoCoupe: string | null;
   photoAmbiance: string | null;
+  logoMarque: string | null; // /marques/<marque>.png
+  capitonne: boolean;
+  garnissage: { hiver?: string; ete?: string; deuxFaces?: string } | null;
 };
+
+// Le garnissage en une phrase : « laine du Limousin… côté hiver, lin et chanvre de France côté été ».
+export function phraseGarnissage(g: VueProduit["garnissage"]) {
+  if (!g) return null;
+  if (g.deuxFaces) return `${g.deuxFaces}, sur les deux faces`;
+  return [g.hiver && `${g.hiver} côté hiver`, g.ete && `${g.ete} côté été`].filter(Boolean).join(", ");
+}
 
 export const dimensionLisible = (d?: string | null) => (d ? d.replace(/x/g, " × ") : "");
 
