@@ -2,7 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
-import { ArrowUp, BedDouble, Check, ChevronUp, X } from "lucide-react";
+import { ArrowUp, BedDouble, Check, ChevronUp, PenLine, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EtatMonLit } from "@/lib/mon-lit";
@@ -65,6 +65,73 @@ function Texte({ texte }: { texte: string }) {
   );
 }
 
+type Question = { question?: string; reponses?: { libelle?: string; detail?: string }[] };
+
+// Question d'Anne avec réponses toutes prêtes : le client clique pour avancer.
+function QuestionAnne({
+  q,
+  active,
+  choisie,
+  onChoisir,
+  onPreciser,
+}: {
+  q: Question;
+  active: boolean;
+  choisie?: string;
+  onChoisir: (texte: string) => void;
+  onPreciser: () => void;
+}) {
+  const reponses = (q.reponses ?? []).filter((r) => r?.libelle);
+  return (
+    <div className="my-2">
+      {q.question && <p className="mb-3 font-serif text-[21px] leading-snug text-navy">{q.question}</p>}
+      <div className="grid gap-2 sm:grid-cols-2">
+        {reponses.map((r, i) => {
+          const estChoisie = choisie === r.libelle;
+          return (
+            <button
+              key={i}
+              disabled={!active}
+              onClick={() => onChoisir(r.libelle!)}
+              className={cn(
+                "group flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left transition-all",
+                active && "border-linen bg-white hover:-translate-y-px hover:border-gold hover:shadow-sm",
+                !active && estChoisie && "border-navy bg-navy text-ivory",
+                !active && !estChoisie && "border-linen bg-white opacity-45"
+              )}
+            >
+              <span>
+                <span className={cn("block text-[15px] font-medium", estChoisie && !active ? "text-ivory" : "text-navy")}>
+                  {r.libelle}
+                </span>
+                {r.detail && (
+                  <span className={cn("block text-xs", estChoisie && !active ? "text-ivory/70" : "text-muted-foreground")}>
+                    {r.detail}
+                  </span>
+                )}
+              </span>
+              {estChoisie && !active ? (
+                <Check className="size-4 shrink-0 text-gold" aria-hidden />
+              ) : (
+                <span className="size-4 shrink-0 rounded-full border border-linen transition-colors group-hover:border-gold" />
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {active && reponses.length > 0 && (
+        <button
+          onClick={onPreciser}
+          className="mt-3 inline-flex items-center gap-1.5 text-sm text-gold-deep underline-offset-4 hover:underline"
+        >
+          <PenLine className="size-3.5" aria-hidden />
+          Autre chose ? Précisez-le à Anne
+        </button>
+      )}
+    </div>
+  );
+}
+
 function AvatarAnne({ taille = 36 }: { taille?: number }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -119,6 +186,8 @@ function ChatAnne({
   const [saisie, setSaisie] = useState("");
   const [panneauOuvert, setPanneauOuvert] = useState(false);
   const finRef = useRef<HTMLDivElement>(null);
+  const saisieRef = useRef<HTMLTextAreaElement>(null);
+  const [precision, setPrecision] = useState(false);
   const envoye = useRef(false);
 
   useEffect(() => {
@@ -143,6 +212,19 @@ function ChatAnne({
     if (!t || occupe) return;
     sendMessage({ text: t });
     setSaisie("");
+    setPrecision(false);
+  };
+
+  const preciser = () => {
+    setPrecision(true);
+    saisieRef.current?.focus();
+  };
+
+  // Texte du message client qui suit un message d'Anne (la réponse choisie).
+  const reponseApres = (index: number) => {
+    const suivant = messages[index + 1];
+    if (!suivant || suivant.role !== "user") return undefined;
+    return suivant.parts.map((p) => (p.type === "text" ? p.text : "")).join("").trim();
   };
 
   const rechercheEnCours = messages.at(-1)?.parts.some(
@@ -177,7 +259,7 @@ function ChatAnne({
             )}
 
             <div className="space-y-6">
-              {messages.map((m) =>
+              {messages.map((m, idx) =>
                 m.role === "user" ? (
                   <div key={m.id} className="flex justify-end">
                     <div className="max-w-[85%] rounded-2xl rounded-br-md bg-navy px-4 py-2.5 text-[15px] leading-relaxed text-ivory">
@@ -190,6 +272,21 @@ function ChatAnne({
                     <div className="min-w-0 flex-1 text-[15px] leading-relaxed text-graphite">
                       {m.parts.map((p, i) => {
                         if (p.type === "text") return <Texte key={i} texte={p.text} />;
+                        if (p.type === "tool-poser_question") {
+                          const q = (p as { input?: Question }).input;
+                          if (!q) return null;
+                          const derniere = idx === messages.length - 1;
+                          return (
+                            <QuestionAnne
+                              key={i}
+                              q={q}
+                              active={derniere && !occupe}
+                              choisie={reponseApres(idx)}
+                              onChoisir={envoyer}
+                              onPreciser={preciser}
+                            />
+                          );
+                        }
                         if (
                           p.type === "tool-mettre_a_jour_mon_lit" &&
                           (p as { state?: string }).state === "output-available"
@@ -258,6 +355,7 @@ function ChatAnne({
               className="flex items-end gap-2 rounded-3xl border border-input bg-white py-1.5 pl-5 pr-1.5 focus-within:ring-2 focus-within:ring-gold/40"
             >
               <textarea
+                ref={saisieRef}
                 value={saisie}
                 onChange={(e) => setSaisie(e.target.value)}
                 onKeyDown={(e) => {
@@ -267,7 +365,7 @@ function ChatAnne({
                   }
                 }}
                 rows={1}
-                placeholder="Écrivez à Anne…"
+                placeholder={precision ? "Dites-en plus à Anne avec vos mots…" : "Écrivez à Anne…"}
                 aria-label="Votre message à Anne"
                 className="max-h-40 min-h-[40px] flex-1 resize-none bg-transparent py-2 text-[15px] text-navy outline-none placeholder:text-muted-foreground"
               />

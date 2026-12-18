@@ -1,5 +1,6 @@
 import {
   convertToModelMessages,
+  hasToolCall,
   createUIMessageStreamResponse,
   isStepCount,
   streamText,
@@ -23,7 +24,8 @@ export async function POST(req: Request) {
     model: MODELE,
     instructions: ANNE_PROMPT,
     messages: await convertToModelMessages(messages),
-    stopWhen: isStepCount(8),
+    // Anne s'arrête dès qu'elle a posé sa question : le client répond en cliquant.
+    stopWhen: [isStepCount(8), hasToolCall("poser_question")],
     tools: {
       rechercher_produits: tool({
         description:
@@ -85,6 +87,24 @@ export async function POST(req: Request) {
               : "Aucun produit ne correspond dans le catalogue. Ne l'invente pas : dis-le en une phrase et propose le produit le plus proche (refais une recherche plus large).",
           };
         },
+      }),
+      poser_question: tool({
+        description:
+          "Pose UNE question au client avec des réponses toutes prêtes, affichées en boutons cliquables. À utiliser pour chaque question. Une seule information par question. Appeler en dernier : la conversation s'arrête jusqu'à la réponse du client.",
+        inputSchema: z.object({
+          question: z.string().describe("Une seule question, courte (15 mots max), sur une seule information"),
+          reponses: z
+            .array(
+              z.object({
+                libelle: z.string().describe("Réponse courte, à la première personne, ex. « Trop mou, je m'enfonce »"),
+                detail: z.string().optional().describe("Précision facultative en quelques mots, ex. « le plus courant »"),
+              })
+            )
+            .min(2)
+            .max(5)
+            .describe("2 à 5 réponses probables, de la plus courante à la plus rare"),
+        }),
+        execute: async () => ({ ok: true, note: "Question affichée. Attends la réponse du client." }),
       }),
       services_livraison: tool({
         description: "Renvoie les prix des services de livraison et d'installation avec reprise.",
