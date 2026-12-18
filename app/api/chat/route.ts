@@ -181,7 +181,7 @@ export async function POST(req: Request) {
             pedagogie: z.string().describe("M3 : les zones de confort, zone bassin renforcée"),
             produit: z.string().describe("M5 : PREMIÈRE phrase = le problème du client avec ses mots et pourquoi ce matelas le règle, en y disant « je vous conseille le [modèle], un [marque] de la collection [collection] » (ex. « Votre lit tient trop chaud : je vous conseille le Bassinot, un Epeda de la collection Art Déco, ses ressorts multi-air laissent circuler l'air. »), puis ses caractéristiques (ressorts toujours avec leur taille, capitonnage SEULEMENT s'il est capitonné) et son prix"),
             reassurance: z.string().describe("M6 : une phrase courte qui introduit la tranquillité (100 nuits, c'est toi qui t'occupes de l'échange)"),
-            montee: z.string().optional().describe("M7 : UNE ligne de différences de la montée en gamme, ex. « 7 zones, 32 cm, capitonnage fait main »"),
+            montee: z.string().optional().describe("M7 : UNE ligne sur le modèle « le même confort, en plus… », ex. « Le même soutien très ferme, en plus épais (32 cm), 7 zones, capitonné à la main ». Jamais « le meilleur »."),
           }),
         }),
         execute: async (e): Promise<Deballe | { ok: false; note: string }> => {
@@ -208,7 +208,7 @@ export async function POST(req: Request) {
             { n: 5, titre: "Le produit", texte: texteProduit, visuel: "produit" as const },
             { n: 6, titre: "La réassurance", texte: t.reassurance, visuel: reassurance ? ("reassurance" as const) : ("aucun" as const) },
             ...(montee
-              ? [{ n: 7, titre: "La montée en gamme", texte: `Le ${produit.nom} répond à tout ce que vous m'avez dit.`, visuel: "montee" as const }]
+              ? [{ n: 7, titre: "La montée en gamme", texte: `Le ${produit.nom} est le bon choix pour vous : il répond à tout ce que vous m'avez dit.`, visuel: "montee" as const }]
               : []),
             {
               n: 8,

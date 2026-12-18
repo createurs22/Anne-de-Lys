@@ -67,12 +67,13 @@ function CarteHotels({ marque, logo }: { marque: string; logo: string | null }) 
   );
 }
 
-// La montée en gamme annoncée : un encart à filet or, dans la bulle d'Anne.
+// La montée en gamme annoncée : un encart à filet or, dans la bulle d'Anne. Jamais « le meilleur » :
+// le choix d'Anne reste le bon choix, l'option du dessus est un plaisir en plus (Alex, 18/12/2026, 23 h 39).
 function EncartMeilleur({ d }: { d: Deballe }) {
   if (!d.montee) return null;
   return (
     <div className="mt-3 rounded-2xl border border-gold p-4">
-      <p className="text-[11px] font-medium tracking-[0.18em] text-gold-deep">SI VOUS VOULEZ LE MEILLEUR</p>
+      <p className="text-[11px] font-medium tracking-[0.18em] text-gold-deep">SI VOUS VOULEZ VOUS FAIRE PLAISIR</p>
       <MarqueProduit produit={d.montee} className="mt-2" />
       <div className="mt-1 flex items-baseline justify-between gap-3">
         <p className="font-serif text-[28px] leading-none text-navy">{d.montee.nom}</p>
