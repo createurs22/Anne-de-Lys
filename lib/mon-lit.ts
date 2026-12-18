@@ -15,7 +15,7 @@ export const ligneMonLit = z.object({
   choisi: z
     .boolean()
     .optional()
-    .describe("Matelas : true SEULEMENT après le clic « C'est celui-là » du client. Avant, le matelas reste une piste."),
+    .describe("true SEULEMENT quand le client a choisi ce produit (« C'est celui-là », bouton ou message clair). Avant, c'est une piste."),
 });
 
 export const etatMonLit = z.object({
@@ -45,8 +45,10 @@ export type EtatMonLit = z.infer<typeof etatMonLit>;
 
 export type LigneMonLit = z.infer<typeof ligneMonLit>;
 
-// Un matelas n'entre dans le lit qu'au clic du client (« C'est celui-là ») : avant, c'est une piste.
-export const estPiste = (l: LigneMonLit) => l.categorie === "matelas" && !l.choisi;
+// Un produit n'entre dans le lit qu'au choix du client (« C'est celui-là ») : avant, c'est une piste.
+// Même règle pour le matelas, le sommier, les pieds, la tête de lit et la protection (test du 18/12/2026).
+// Les services (livraison, installation) ne sont pas des pistes.
+export const estPiste = (l: LigneMonLit) => l.categorie !== "service" && !l.choisi;
 
 export function totalMonLit(etat?: EtatMonLit) {
   return (etat?.lignes ?? []).filter((l) => !estPiste(l)).reduce((s, l) => s + l.prixUnitaire * (l.quantite ?? 1), 0);

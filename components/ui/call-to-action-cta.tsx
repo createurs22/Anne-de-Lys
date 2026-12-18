@@ -56,7 +56,7 @@ const CtaCard = React.forwardRef<HTMLDivElement, CtaCardProps>(
       title,
       titleAccent,
       description,
-      inputPlaceholder = "Dites-moi ce qui ne va pas avec votre lit…",
+      inputPlaceholder = "Qu'est-ce qui vous amène aujourd'hui ?",
       buttonText,
       footnote,
       onButtonClick,

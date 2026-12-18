@@ -63,7 +63,7 @@ function ficheMatelas(v: VueProduit): { k: string; v: string }[] {
   ].filter((x): x is { k: string; v: string } => !!x.v);
 }
 
-function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
+function CarteLigne({ ligne, onChoisir }: { ligne: LigneMonLit; onChoisir?: (l: LigneMonLit) => void }) {
   const [ouvert, setOuvert] = useState(false);
   const [vue, setVue] = useState<VueProduit | null>(null);
   const piste = estPiste(ligne);
@@ -83,7 +83,8 @@ function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-[11px] font-medium tracking-[0.16em] text-gold-deep">
-          {(piste ? "Matelas · à vous de choisir" : (ETIQUETTE[ligne.categorie] ?? ligne.categorie)).toUpperCase()}
+          {(ETIQUETTE[ligne.categorie] ?? ligne.categorie).toUpperCase()}
+          {piste && <span className="block tracking-normal text-graphite normal-case">Première piste d&apos;Anne · pas encore choisi</span>}
         </span>
         <span className="text-[15px] font-medium text-navy">
           {ligne.quantite > 1 ? `${ligne.quantite} × ` : ""}
@@ -91,7 +92,7 @@ function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
         </span>
         {ligne.dimension && <span className="text-xs text-graphite">{dimensionLisible(ligne.dimension)} cm</span>}
       </span>
-      <span className={cn("whitespace-nowrap text-[15px] font-medium", piste ? "text-graphite" : "text-navy")}>{prix}</span>
+      <span className={cn("whitespace-nowrap", piste ? "text-sm text-graphite" : "text-[15px] font-medium text-navy")}>{prix}</span>
     </>
   );
 
@@ -124,15 +125,21 @@ function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
               </div>
             ))}
           <p className="text-sm italic leading-normal text-graphite">{ligne.pourquoi}</p>
-          {piste && (
-            <p className="text-xs text-gold-deep">
-              Première piste d&apos;Anne : il entrera dans votre lit quand vous direz « C&apos;est celui-là ».
-            </p>
-          )}
+
         </div>
       )}
       {!ouvrable && ligne.categorie !== "service" && ligne.pourquoi && (
         <p className="-mt-1 px-4 pb-3 text-sm leading-snug text-graphite">{ligne.pourquoi}</p>
+      )}
+      {piste && onChoisir && (
+        <div className="px-4 pb-3">
+          <button
+            onClick={() => onChoisir(ligne)}
+            className="min-h-11 rounded-full border border-gold px-4 text-sm text-navy hover:bg-ivory"
+          >
+            C&apos;est celui-là
+          </button>
+        </div>
       )}
     </li>
   );
@@ -242,6 +249,7 @@ export function PanneauMonLit({
   retour,
   onEnregistrer,
   onFermer,
+  onChoisirLigne,
 }: {
   etat?: EtatMonLit;
   nom?: string;
@@ -252,6 +260,7 @@ export function PanneauMonLit({
   retour: string;
   onEnregistrer: () => Promise<void>;
   onFermer: () => void;
+  onChoisirLigne?: (l: LigneMonLit) => void;
 }) {
   const [edition, setEdition] = useState(false);
   const titre = nom || nomParDefaut(etat);
@@ -261,7 +270,7 @@ export function PanneauMonLit({
       .filter((l) => !estPiste(l))
       .flatMap((l) => (l.categorie === "pack" ? ["matelas", "sommier"] : [l.categorie])) as CleCouche[]
   );
-  const pisteMatelas = lignes.some(estPiste);
+  const pisteMatelas = lignes.some((l) => estPiste(l) && l.categorie === "matelas");
   const profil = Object.entries(etat?.profil ?? {}).filter(([, v]) => v);
   const sousTitre = sousTitreLit(etat);
 
@@ -337,7 +346,7 @@ export function PanneauMonLit({
             {lignes.length > 0 && (
               <ul className="flex flex-col gap-2">
                 {lignes.map((l, i) => (
-                  <CarteLigne key={`${l.ref}-${l.choisi ? "c" : "p"}-${i}`} ligne={l} />
+                  <CarteLigne key={`${l.ref}-${l.choisi ? "c" : "p"}-${i}`} ligne={l} onChoisir={onChoisirLigne} />
                 ))}
               </ul>
             )}
@@ -377,7 +386,7 @@ export function PanneauMonLit({
                 </div>
                 <p className="text-xs text-graphite">
                   Prix TTC, éco-participation incluse. 100 nuits pour l&apos;adopter.
-                  {pisteMatelas && " Le matelas s'ajoutera quand vous l'aurez choisi."}
+                  {pisteMatelas && " Les pistes d'Anne s'ajoutent au total quand vous les choisissez."}
                 </p>
               </div>
             )}

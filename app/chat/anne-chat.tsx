@@ -512,6 +512,13 @@ function ChatAnne({
             setSauvegarde({ pour: etat, statut: !r ? "erreur" : r.enLigne ? "ok" : "local" });
           }}
           onFermer={() => setPanneauOuvert(false)}
+          onChoisirLigne={(l) => {
+            setPanneauOuvert(false);
+            const quoi = { matelas: "le matelas", sommier: "le sommier", pieds: "les pieds", tete_de_lit: "la tête de lit", protection: "la protection" }[
+              l.categorie as string
+            ];
+            envoyer(`C'est celui-là : ${quoi ? `${quoi} ` : ""}${l.nom}.`);
+          }}
         />
       </aside>
     </div>

@@ -179,7 +179,7 @@ export async function POST(req: Request) {
             analyse: z.string().describe("M1 : ce que le client a dit → ce qu'il lui faut, avec SES mots. Finir par « Voici ce que je vous conseille. » (jamais « J'ai votre lit »)"),
             marque: z.string().optional().describe("M2 : seulement si la marque n'est pas Epeda (pour Epeda, le site a son texte)"),
             pedagogie: z.string().describe("M3 : les zones de confort, zone bassin renforcée"),
-            produit: z.string().describe("M5 : commence par « Je vous conseille le [modèle], un [marque] de la collection [collection]. » puis ses caractéristiques (ressorts toujours avec leur taille, capitonnage SEULEMENT s'il est capitonné) et son prix"),
+            produit: z.string().describe("M5 : PREMIÈRE phrase = le problème du client avec ses mots et pourquoi ce matelas le règle, en y disant « je vous conseille le [modèle], un [marque] de la collection [collection] » (ex. « Votre lit tient trop chaud : je vous conseille le Bassinot, un Epeda de la collection Art Déco, ses ressorts multi-air laissent circuler l'air. »), puis ses caractéristiques (ressorts toujours avec leur taille, capitonnage SEULEMENT s'il est capitonné) et son prix"),
             reassurance: z.string().describe("M6 : une phrase courte qui introduit la tranquillité (100 nuits, c'est toi qui t'occupes de l'échange)"),
             montee: z.string().optional().describe("M7 : UNE ligne de différences de la montée en gamme, ex. « 7 zones, 32 cm, capitonnage fait main »"),
           }),
@@ -193,7 +193,8 @@ export async function POST(req: Request) {
           // Le capitonnage vient du catalogue, pas du modèle (règle du 18/12/2026).
           const capitonneMain = { produit: produit.capitonne, montee: montee?.capitonne };
           const conseil = `Je vous conseille le ${produit.nom}, un ${produit.marque} de la collection ${produit.collection}.`;
-          const texteProduit = /^je vous conseille/i.test(t.produit.trim()) ? t.produit : `${conseil} ${t.produit}`;
+          // La marque doit être dite ; le problème du client reste en tête de message (règle d'Alex).
+          const texteProduit = /je vous conseille/i.test(t.produit) ? t.produit : `${t.produit} ${conseil}`;
           const reassurance = epeda && ["matelas", "pack", "sommier"].includes(produit.categorie);
           const messages = [
             { n: 1, titre: "L'analyse", texte: t.analyse, visuel: "aucun" as const },
