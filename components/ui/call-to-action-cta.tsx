@@ -10,10 +10,13 @@ import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { VideoFond, type VideoAccueil } from "@/components/ui/video-fond";
 
 interface CtaCardProps extends React.HTMLAttributes<HTMLDivElement> {
   imageSrc: string;
   imageAlt?: string;
+  /** Mode vidéo optionnel : sans vidéo, la photo (imageSrc) reste le comportement par défaut. */
+  video?: VideoAccueil;
   eyebrow?: string;
   title: string;
   titleAccent?: string;
@@ -48,6 +51,7 @@ const CtaCard = React.forwardRef<HTMLDivElement, CtaCardProps>(
       className,
       imageSrc,
       imageAlt = "",
+      video,
       eyebrow,
       title,
       titleAccent,
@@ -77,18 +81,36 @@ const CtaCard = React.forwardRef<HTMLDivElement, CtaCardProps>(
         )}
         {...props}
       >
-        {/* Photo d'Anne, cadrée à droite */}
-        <img
-          src={imageSrc}
-          alt={imageAlt}
-          className="absolute inset-0 h-full w-full object-cover object-right"
-        />
+        {video ? (
+          <>
+            {/* Vidéo d'Anne : au-dessus du texte sur téléphone, en fond à droite sur ordinateur */}
+            {/* La vidéo est décorative : la description reste portée par la section */}
+            {imageAlt && <p className="sr-only">{imageAlt}</p>}
+            <div className="relative aspect-[4/5] max-h-[42vh] w-full md:absolute md:inset-0 md:aspect-auto md:max-h-none">
+              <VideoFond video={video} />
+            </div>
+            {/* Voile ivoire à gauche (ordinateur) pour la lisibilité du texte */}
+            <div className="pointer-events-none absolute inset-0 hidden md:block md:bg-gradient-to-r md:from-[#F8F5EE] md:from-35% md:via-[#F8F5EE]/85 md:via-50% md:to-transparent md:to-70%" />
+          </>
+        ) : (
+          <>
+            {/* Photo d'Anne, cadrée à droite */}
+            <img
+              src={imageSrc}
+              alt={imageAlt}
+              className="absolute inset-0 h-full w-full object-cover object-right"
+            />
 
-        {/* Voile ivoire à gauche pour la lisibilité du texte (plein sur mobile) */}
-        <div className="absolute inset-0 bg-[#F8F5EE]/90 md:bg-transparent md:bg-gradient-to-r md:from-[#F8F5EE] md:from-35% md:via-[#F8F5EE]/85 md:via-50% md:to-transparent md:to-70%" />
+            {/* Voile ivoire à gauche pour la lisibilité du texte (plein sur mobile) */}
+            <div className="absolute inset-0 bg-[#F8F5EE]/90 md:bg-transparent md:bg-gradient-to-r md:from-[#F8F5EE] md:from-35% md:via-[#F8F5EE]/85 md:via-50% md:to-transparent md:to-70%" />
+          </>
+        )}
 
         <motion.div
-          className="relative z-10 grid h-full min-h-[520px] grid-cols-1 items-center p-8 md:grid-cols-2 md:p-12 lg:p-16"
+          className={cn(
+            "relative z-10 grid h-full grid-cols-1 items-center p-8 md:grid-cols-2 md:p-12 lg:p-16",
+            video ? "pointer-events-none md:min-h-[520px] [&_form]:pointer-events-auto" : "min-h-[520px]"
+          )}
           variants={containerVariants}
           initial="hidden"
           animate="visible"

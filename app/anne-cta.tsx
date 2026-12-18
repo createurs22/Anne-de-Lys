@@ -23,6 +23,13 @@ export function AnneCta() {
         buttonText="Parler à Anne"
         footnote="Livraison, installation et SAV : je m'occupe de tout."
         imageSrc="/anne-conseil.webp"
+        video={{
+          webm: "/videos/anne-accueil-boucle-1280.webm",
+          mp4: "/videos/anne-accueil-boucle-1280.mp4",
+          mobileMp4: "/videos/anne-accueil-boucle-mobile.mp4",
+          poster: "/videos/anne-accueil-boucle-poster.jpg",
+          mobilePoster: "/videos/anne-accueil-boucle-mobile-poster.jpg",
+        }}
         imageAlt="Anne de Lys, conseillère literie IA, assise au bord d'un lit dans une chambre parisienne"
         onButtonClick={handleStart}
       />
