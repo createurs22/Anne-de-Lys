@@ -1,5 +1,6 @@
 import { SiteHeader } from "@/components/site-header";
 import { AnneCta } from "./anne-cta";
+import { EngagementsAnne, MaisonsAnne, QuiEstAnne } from "./accueil-confiance";
 
 export default function Home() {
   return (
@@ -8,6 +9,9 @@ export default function Home() {
 
       <main className="flex-1">
         <AnneCta />
+        <QuiEstAnne />
+        <MaisonsAnne />
+        <EngagementsAnne />
       </main>
     </div>
   );

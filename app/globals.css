@@ -13,6 +13,7 @@
   --navy: #162442;
   --gold: #a68234;
   --gold-deep: #7a5c1e;
+  --gold-light: #c9a55a;
   --linen: #e1dcd2;
   --graphite: #525252;
   --primary: #162442;
@@ -36,6 +37,7 @@
   --color-navy: var(--navy);
   --color-gold: var(--gold);
   --color-gold-deep: var(--gold-deep);
+  --color-gold-light: var(--gold-light);
   --color-linen: var(--linen);
   --color-graphite: var(--graphite);
   --color-primary: var(--primary);
