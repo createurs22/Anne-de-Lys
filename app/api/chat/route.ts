@@ -107,6 +107,12 @@ export async function POST(req: Request) {
         }),
         execute: async () => ({ ok: true, note: "Question affichée. Attends la réponse du client." }),
       }),
+      inviter_conjoint: tool({
+        description:
+          "Affiche la carte d'invitation du conjoint (il répondra aux mêmes trois questions depuis son téléphone). À appeler UNE fois, quand le client dit dormir à deux, avant ta question suivante.",
+        inputSchema: z.object({}),
+        execute: async () => ({ ok: true, note: "Carte d'invitation affichée. Continue le cadrage sans attendre la réponse du conjoint." }),
+      }),
       services_livraison: tool({
         description:
           "Calcule le prix de la livraison avec installation dans la chambre et reprise de l'ancienne literie, d'après les pièces du lit (matelas, sommiers, tête de lit). Donner les lignes du projet. Pour une chambre supplémentaire commandée le même jour, donner aussi piecesDejaCommandees.",

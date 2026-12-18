@@ -11,6 +11,9 @@ import { totalMonLit } from "@/lib/mon-lit";
 import { PanneauMonLit, ResumeMonLit, type StatutEnregistrement } from "@/components/anne/mon-lit/panneau";
 import { AnneEcrit, AvatarAnne } from "@/components/anne/bulles";
 import { Puces, type Puce } from "@/components/anne/puces";
+import { InvitationConjoint } from "@/components/anne/conjoint/invitation";
+import { DeuxProfils, resumePourAnne } from "@/components/anne/conjoint/deux-profils";
+import type { EtatInvitation } from "@/lib/conjoint";
 
 // Accueil d'Anne (décision d'Alex du 18/12/2026) : version du jour (A) et version du soir (C).
 const SUGGESTIONS = [
@@ -132,6 +135,26 @@ function ChatAnne({
   useEffect(() => {
     emailClient().then((e) => setConnecte(!!e));
   }, []);
+
+  // Invitation du conjoint : on suit sa réponse (toutes les 15 s tant qu'il n'a pas répondu).
+  const [invitation, setInvitation] = useState<EtatInvitation | null>(null);
+  useEffect(() => {
+    let actif = true;
+    let minuteur: ReturnType<typeof setTimeout> | undefined;
+    const suivre = async () => {
+      const d = await fetch(`/api/conjoint?projet=${encodeURIComponent(projetId)}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+      if (!actif) return;
+      if (d) setInvitation(d);
+      if (d && !d.repondu) minuteur = setTimeout(suivre, 15_000);
+    };
+    suivre();
+    return () => {
+      actif = false;
+      clearTimeout(minuteur);
+    };
+  }, [projetId, invitation?.jeton]);
   const [saisie, setSaisie] = useState("");
   const [panneauOuvert, setPanneauOuvert] = useState(false);
   const finRef = useRef<HTMLDivElement>(null);
@@ -242,6 +265,16 @@ function ChatAnne({
                             />
                           );
                         }
+                        if (p.type === "tool-inviter_conjoint")
+                          return (
+                            <InvitationConjoint
+                              key={i}
+                              projetId={projetId}
+                              connecte={connecte}
+                              existante={invitation}
+                              onCreee={setInvitation}
+                            />
+                          );
                         if (
                           p.type === "tool-mettre_a_jour_mon_lit" &&
                           (p as { state?: string }).state === "output-available"
@@ -261,6 +294,17 @@ function ChatAnne({
                     </div>
                   </div>
                 )
+              )}
+
+              {invitation?.repondu && (
+                <DeuxProfils
+                  invitation={invitation}
+                  etat={etat}
+                  dejaEnvoye={messages.some(
+                    (m) => m.role === "user" && m.parts.some((pt) => pt.type === "text" && pt.text.includes("a répondu aux trois questions"))
+                  )}
+                  onDemander={() => envoyer(resumePourAnne(invitation))}
+                />
               )}
 
               {(status === "submitted" || rechercheEnCours) && (
