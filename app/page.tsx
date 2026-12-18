@@ -10,7 +10,7 @@ export default function Home() {
       <main className="flex-1">
         <AnneCta />
         <QuiEstAnne />
-        <MaisonsAnne />
+        <MaisonsAnne avecLogos />
         <EngagementsAnne />
       </main>
     </div>
