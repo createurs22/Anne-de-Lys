@@ -98,6 +98,15 @@ for r in list(ws.iter_rows(min_row=5, values_only=True)):
                                   "fabriqueEnFrance": True, "source": "Drouault"})
     p["prix"][str(taille).replace(" ", "")] = round(float(pv))
 
+# Épaisseurs : le catalogue Epeda 2025 fait foi (décision d'Alex du 18/12/2026),
+# le référentiel contient des erreurs (signalées à Youri).
+EPAISSEUR_CATALOGUE = {"Macassar": 31, "Gaya": 31, "Chaillot": 29, "Bassinot": 29, "Zéphyr": 29, "Molitor": 29,
+    "Nymphe": 29, "Dauphine": 27, "Flore": 27, "Orphéon": 27, "Brume": 27, "Broadway": 26, "Marquette": 26,
+    "Embrun": 26, "Gatsby": 25, "Atoll": 25, "Galactique": 32, "Perséides": 33, "Lyrides": 32, "Astrée": 33}
+for p in produits.values():
+    if p["categorie"] in ("matelas", "pack") and p["nom"] in EPAISSEUR_CATALOGUE:
+        p["epaisseurCm"] = EPAISSEUR_CATALOGUE[p["nom"]]
+
 res = sorted(produits.values(), key=lambda p: (p["categorie"], p["collection"], p["nom"]))
 json.dump(res, open(out, "w"), ensure_ascii=False, indent=0)
 c = collections.Counter(p["categorie"] for p in res)
