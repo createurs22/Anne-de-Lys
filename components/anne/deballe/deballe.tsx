@@ -14,10 +14,12 @@ import { MarqueProduit } from "@/components/anne/marque-produit";
 import { FicheComplete } from "@/components/anne/reco/fiche-complete";
 import { SchemaCoupe, SchemaZones } from "./schemas";
 
-const ARRET_APRES = 5; // premier arrêt : après le produit
 const mots = (t: string) => t.trim().split(/\s+/).length;
-// Attente avant le message suivant : ~0,3 s par mot + 3 s par visuel, entre 4 et 12 s.
-const attente = (m: MessageDeballe) => Math.min(12_000, Math.max(4_000, mots(m.texte) * 300 + (m.visuel === "aucun" ? 0 : 3_000)));
+// Rythme (DA, 18/12/2026 au soir) : « Anne écrit… » 0,9 s (1,2 s au-delà de 35 mots) ;
+// lecture 1,5 s + 20 ms par mot, plafonnée à 2,5 s ; un visuel ajoute 0,6 s d'arrivée et 1 s de regard.
+const ecrit = (m: MessageDeballe) => (mots(m.texte) > 35 ? 1200 : 900);
+const attente = (m: MessageDeballe) => Math.min(2500, 1500 + 20 * mots(m.texte)) + (m.visuel === "aucun" ? 0 : 1000);
+const REGARD_REVELATION_MS = 5000; // après la révélation : on attend que le client fasse défiler, sinon 5 s
 
 // La réassurance (test du 18/12/2026) : un seul bloc bleu nuit, le seul de la présentation.
 function Reassurance({ p }: { p: VueProduit }) {
@@ -170,6 +172,84 @@ function FaceAFacePhotos({
   );
 }
 
+// La révélation : le lever de rideau, puis le filet or fait une seule fois le tour de la carte.
+// Un toucher sur la carte passe l'animation. Sans animation (réglage du téléphone), tout est affiché d'emblée.
+function Revelation({ p, onFiche }: { p: VueProduit; onFiche: () => void }) {
+  const [passe, setPasse] = useState(false);
+  return (
+    <div
+      className={"adl-rideau relative overflow-hidden rounded-[20px] bg-navy text-ivory" + (passe ? " adl-sans-anim" : "")}
+      onClick={() => setPasse(true)}
+    >
+      <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden preserveAspectRatio="none">
+        <rect
+          width="100%"
+          height="100%"
+          rx="20"
+          fill="none"
+          stroke="#C9A55A"
+          strokeWidth="3"
+          pathLength={100}
+          strokeDasharray="100"
+          className="adl-filet"
+        />
+      </svg>
+      {p.photo ? (
+        <div className="adl-rideau-lumiere m-2 overflow-hidden rounded-2xl bg-ivory">
+          <PhotoProduit produit={p} ambiance className="aspect-[4/3]" />
+        </div>
+      ) : null}
+      <div className="flex flex-col gap-1 px-5 pb-5 pt-3">
+        <p className="adl-rideau-texte text-[11px] font-medium tracking-[0.18em] text-gold-light" style={{ animationDelay: "1600ms" }}>
+          CHOISI POUR VOUS
+        </p>
+        <p className="adl-rideau-texte flex items-center gap-2 text-xs text-ivory/80" style={{ animationDelay: "1750ms" }}>
+          {p.logoMarque && <Image src={p.logoMarque} alt="" width={20} height={20} unoptimized className="size-5 rounded-sm object-contain" />}
+          <span>
+            <span className="font-medium text-ivory">{p.marque}</span> · {p.collection}
+          </span>
+        </p>
+        <p className="adl-rideau-texte font-serif text-[40px] leading-none" style={{ animationDelay: "1900ms" }}>
+          {p.nom}
+        </p>
+        <div className="adl-rideau-texte mt-1 flex items-end justify-between gap-3" style={{ animationDelay: "2050ms" }}>
+          <span className="text-sm text-ivory/80">
+            {[p.dimension && dimensionLisible(p.dimension), p.epaisseurCm && `${p.epaisseurCm} cm`].filter(Boolean).join(" · ")}
+          </span>
+          {p.prix !== null && <span className="text-xl font-medium">{euros(p.prix)}</span>}
+        </div>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onFiche();
+          }}
+          className="adl-rideau-texte mt-3 min-h-11 self-start text-sm text-gold-light underline underline-offset-4"
+          style={{ animationDelay: "2050ms" }}
+        >
+          Voir la fiche
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// Pause 2 : le bouton le plus important de la déballe.
+function BoutonDecouvrir({ resume, onClick }: { resume?: string; onClick: () => void }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <button onClick={onClick} className="w-full rounded-[20px] bg-navy p-1.5 text-left text-ivory">
+        <span className="flex flex-col gap-1 rounded-2xl border border-gold-light px-5 py-4">
+          <span className="text-[11px] font-medium tracking-[0.18em] text-gold-light">CHOISI POUR VOUS</span>
+          <span className="font-serif text-[28px] leading-tight">
+            Découvrir <i>mon</i> matelas
+          </span>
+        </span>
+      </button>
+      {resume && <p className="text-xs text-graphite">À partir de vos réponses : {resume}.</p>}
+    </div>
+  );
+}
+
 function Bouton({ children, onClick, plein = false }: { children: React.ReactNode; onClick: () => void; plein?: boolean }) {
   return (
     <button
@@ -200,17 +280,21 @@ export function DeballeAnne({
   onChoisir: (p: VueProduit) => void;
   onQuestion: () => void;
 }) {
+  void onQuestion; // plus de bouton « J'ai une question » (pause 3 en version A) : le champ de saisie reste disponible
   const total = d.messages.length;
   const [vus, setVus] = useState(enDirect ? 1 : total); // messages affichés
   const [phase, setPhase] = useState<"ecrit" | "texte" | "visuel">(enDirect ? "ecrit" : "visuel");
-  const [continueApresArret, setContinueApresArret] = useState(!enDirect);
+  const [pausesPassees, setPausesPassees] = useState<Set<string>>(() => new Set(enDirect ? [] : ["voir", "decouvrir"]));
+  const [regardFini, setRegardFini] = useState(!enDirect);
   const [fiche, setFiche] = useState<VueProduit | null>(null);
   const [choisi, setChoisi] = useState<string | null>(null);
   const finRef = useRef<HTMLDivElement>(null);
   const fini = vus >= total && phase === "visuel";
   const courant = d.messages[vus - 1];
-  // Arrêt après M5 : « Continuer · Voir la fiche · J'ai une question ».
-  const arret = !!courant && courant.n === ARRET_APRES && phase === "visuel" && !continueApresArret && vus < total;
+  // Pause en cours : le message est affiché et attend le bouton du client.
+  const pause = courant && phase === "visuel" && courant.pause && !pausesPassees.has(courant.pause) ? courant.pause : null;
+  // Après la révélation : on attend que le client fasse défiler (ou 5 s).
+  const regard = !!courant && courant.visuel === "revelation" && phase === "visuel" && !regardFini;
 
   useEffect(() => {
     onEtat(fini);
@@ -219,13 +303,30 @@ export function DeballeAnne({
   // Suit la présentation à l'écran tant que le client ne l'a pas interrompue.
   useEffect(() => {
     if (enDirect && !enPause) finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [vus, phase, arret, enDirect, enPause]);
+  }, [vus, phase, pause, enDirect, enPause]);
 
-  // Rythme : « Anne écrit… » 1 s → texte → visuel 0,6 s après → attente → message suivant.
+  // Regard sur la révélation : le premier défilement du client, ou 5 s, fait arriver la suite.
   useEffect(() => {
-    if (!courant || enPause) return;
+    if (!regard) return;
+    const fin = () => setRegardFini(true);
+    const t = setTimeout(fin, REGARD_REVELATION_MS);
+    // On laisse passer le défilement automatique vers la carte avant d'écouter celui du client.
+    const ecoute = setTimeout(() => {
+      window.addEventListener("wheel", fin, { once: true, passive: true });
+      window.addEventListener("touchmove", fin, { once: true, passive: true });
+    }, 1200);
+    return () => {
+      clearTimeout(t);
+      clearTimeout(ecoute);
+      window.removeEventListener("wheel", fin);
+      window.removeEventListener("touchmove", fin);
+    };
+  }, [regard]);
+
+  useEffect(() => {
+    if (!courant || enPause || pause || regard) return;
     if (phase === "ecrit") {
-      const t = setTimeout(() => setPhase("texte"), 1000);
+      const t = setTimeout(() => setPhase("texte"), ecrit(courant));
       return () => clearTimeout(t);
     }
     if (phase === "texte") {
@@ -233,16 +334,21 @@ export function DeballeAnne({
       return () => clearTimeout(t);
     }
     if (vus >= total) return;
-    if (arret) return;
-    const t = setTimeout(() => {
-      setVus((v) => v + 1);
-      setPhase("ecrit");
-    }, attente(courant));
+    const t = setTimeout(
+      () => {
+        setVus((v) => v + 1);
+        setPhase("ecrit");
+      },
+      courant.visuel === "revelation" ? 0 : attente(courant)
+    );
     return () => clearTimeout(t);
-  }, [courant, phase, vus, total, enPause, arret]);
+  }, [courant, phase, vus, total, enPause, pause, regard]);
+
+  const avancer = (p: string) => setPausesPassees((s) => new Set(s).add(p));
 
   const passer = () => {
-    setContinueApresArret(true);
+    setPausesPassees(new Set(["voir", "decouvrir"]));
+    setRegardFini(true);
     setVus(total);
     setPhase("visuel");
   };
@@ -255,6 +361,8 @@ export function DeballeAnne({
         return <SchemaZones zones={d.zones.produit} collection={`Collection ${d.produit.collection}`} />;
       case "coupe":
         return <SchemaCoupe capitonne={d.produit.capitonne} garnissage={phraseGarnissage(d.produit.garnissage)} />;
+      case "revelation":
+        return <Revelation p={d.produit} onFiche={() => setFiche(d.produit)} />;
       case "produit":
         return <CarteProduitDeballe p={d.produit} capitonne={d.produit.capitonne} onFiche={() => setFiche(d.produit)} />;
       case "reassurance":
@@ -291,6 +399,7 @@ export function DeballeAnne({
       {d.messages.slice(0, vus).map((m, i) => {
         const estCourant = i === vus - 1;
         if (estCourant && phase === "ecrit") return <AnneEcrit key={m.n} />;
+        const montreVisuel = !estCourant || phase === "visuel";
         return (
           <div key={m.n} className="flex flex-col gap-3">
             <BulleAnne>
@@ -298,25 +407,23 @@ export function DeballeAnne({
                 {m.n} · {m.titre}
               </p>
               <p>{m.texte}</p>
-              {m.visuel === "montee" && (!estCourant || phase === "visuel") && <EncartMeilleur d={d} />}
+              {m.visuel === "montee" && montreVisuel && <EncartMeilleur d={d} />}
             </BulleAnne>
-            {m.visuel === "montee" && (!estCourant || phase === "visuel") && <EcartPrix d={d} />}
-            {(!estCourant || phase === "visuel") && m.visuel !== "aucun" && (
-              <div className="adl-entree pl-12">{visuel(m)}</div>
-            )}
+            {m.visuel === "montee" && montreVisuel && <EcartPrix d={d} />}
+            {montreVisuel && m.visuel !== "aucun" && m.visuel !== "montee" && <div className="adl-entree pl-12">{visuel(m)}</div>}
           </div>
         );
       })}
-      {arret && (
-        <div className="adl-entree flex flex-wrap gap-2 pl-12">
-          <Bouton
-            plein
-            onClick={() => setContinueApresArret(true)}
-          >
-            Continuer
+      {pause === "voir" && (
+        <div className="adl-entree pl-12">
+          <Bouton plein onClick={() => avancer("voir")}>
+            Voir comment il est fait
           </Bouton>
-          <Bouton onClick={() => setFiche(d.produit)}>Voir la fiche</Bouton>
-          <Bouton onClick={onQuestion}>J&apos;ai une question</Bouton>
+        </div>
+      )}
+      {pause === "decouvrir" && (
+        <div className="adl-entree pl-12">
+          <BoutonDecouvrir resume={d.resumeReponses} onClick={() => avancer("decouvrir")} />
         </div>
       )}
       <div ref={finRef} />

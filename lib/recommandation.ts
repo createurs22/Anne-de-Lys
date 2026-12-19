@@ -15,9 +15,16 @@ export type Recommandation = {
   phraseMonteeGamme?: string;
 };
 
-export type Visuel = "aucun" | "hotels" | "zones" | "coupe" | "produit" | "reassurance" | "preuves" | "montee" | "choix";
+export type Visuel = "aucun" | "hotels" | "zones" | "coupe" | "revelation" | "produit" | "reassurance" | "preuves" | "montee" | "choix";
 
-export type MessageDeballe = { n: number; titre: string; texte: string; visuel: Visuel };
+// Rythme de la déballe (décisions d'Alex du 18-19/12/2026) : c'est le client qui fait avancer,
+// avec trois pauses au plus, chacune avec un seul bouton.
+//   « voir »      : après la marque, « Voir comment il est fait »
+//   « decouvrir » : après le teasing, « Découvrir mon matelas »
+//   la troisième pause est le choix en touchant une carte (visuel « choix »).
+export type Pause = "voir" | "decouvrir";
+
+export type MessageDeballe = { n: number; titre: string; texte: string; visuel: Visuel; pause?: Pause };
 
 export type Deballe = {
   ok: true;
@@ -28,6 +35,7 @@ export type Deballe = {
   capitonneMain: { produit: boolean; montee?: boolean };
   label: { produit?: string; montee?: string };
   differences?: string; // une ligne : ce que la montée en gamme apporte de plus
+  resumeReponses?: string; // sous « Découvrir mon matelas » : « chaleur, à deux, confort équilibré »
   messages: MessageDeballe[];
 };
 

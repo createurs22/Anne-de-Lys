@@ -174,11 +174,15 @@ export async function POST(req: Request) {
           produitRef: refMatelas.describe("Le choix d'Anne"),
           monteeRef: refMatelas.optional().describe("La montée en gamme"),
           zones: z.object({ produit: z.number().int(), montee: z.number().int().optional() }).describe("Nombre de zones de confort (catalogue)"),
+          resumeReponses: z.string().describe("3 à 4 mots-clés des réponses du client, ex. « chaleur, à deux, confort équilibré »"),
           label: z.object({ produit: z.string().optional(), montee: z.string().optional() }).describe("Label, ex. « Origine France Garantie », seulement s'il existe"),
           textes: z.object({
             analyse: z.string().describe("M1 : ce que le client a dit → ce qu'il lui faut, avec SES mots. Finir par « Voici ce que je vous conseille. » (jamais « J'ai votre lit »)"),
             marque: z.string().optional().describe("M2 : seulement si la marque n'est pas Epeda (pour Epeda, le site a son texte)"),
             pedagogie: z.string().describe("M3 : les zones de confort, zone bassin renforcée"),
+            teasing: z
+              .string()
+              .describe("Le teasing, 50 mots max : tu décris le matelas SANS le montrer, sans son nom, sans prix ; chaque caractéristique reprend le problème du client (ex. « Celui que j'ai choisi pour vous garde votre dos droit, avec une zone bassin renforcée. Ses ressorts laissent circuler l'air : vous qui avez chaud, vous le sentirez. »). Capitonnage seulement si le modèle est capitonné."),
             produit: z.string().describe("M5 : PREMIÈRE phrase = le problème du client avec ses mots et pourquoi ce matelas le règle, en y disant « je vous conseille le [modèle], un [marque] de la collection [collection] » (ex. « Votre lit tient trop chaud : je vous conseille le Bassinot, un Epeda de la collection Art Déco, ses ressorts multi-air laissent circuler l'air. »), puis ses caractéristiques (ressorts toujours avec leur taille, capitonnage SEULEMENT s'il est capitonné) et son prix"),
             reassurance: z.string().describe("M6 : une phrase courte qui introduit la tranquillité (100 nuits, c'est toi qui t'occupes de l'échange)"),
             montee: z.string().optional().describe("M7 : UNE ligne sur le modèle « le même confort, en plus… », ex. « Le même soutien très ferme, en plus épais (32 cm), 7 zones, capitonné à la main ». Jamais « le meilleur »."),
@@ -199,13 +203,15 @@ export async function POST(req: Request) {
           const messages = [
             { n: 1, titre: "L'analyse", texte: t.analyse, visuel: "aucun" as const },
             ...(epeda
-              ? [{ n: 2, titre: "La marque", texte: "Je vous emmène chez Epeda. C'est la literie de nombreux grands hôtels : vous dormirez chez vous sur le lit d'un bel hôtel.", visuel: "hotels" as const }]
+              ? [{ n: 2, titre: "La marque", texte: "Je vous emmène chez Epeda. C'est la literie de nombreux grands hôtels : vous dormirez chez vous sur le lit d'un bel hôtel.", visuel: "hotels" as const, pause: "voir" as const }]
               : t.marque
-                ? [{ n: 2, titre: "La marque", texte: t.marque, visuel: "aucun" as const }]
+                ? [{ n: 2, titre: "La marque", texte: t.marque, visuel: "aucun" as const, pause: "voir" as const }]
                 : []),
             { n: 3, titre: "La pédagogie", texte: t.pedagogie, visuel: "zones" as const },
             { n: 4, titre: "La technologie", texte: "Voici comment est fait un matelas à ressorts ensachés.", visuel: "coupe" as const },
-            { n: 5, titre: "Le produit", texte: texteProduit, visuel: "produit" as const },
+            { n: 41, titre: "Le teasing", texte: t.teasing, visuel: "aucun" as const, pause: "decouvrir" as const },
+            { n: 42, titre: "La révélation", texte: "Le voici.", visuel: "revelation" as const },
+            { n: 5, titre: "Le produit", texte: texteProduit, visuel: "aucun" as const },
             { n: 6, titre: "La réassurance", texte: t.reassurance, visuel: reassurance ? ("reassurance" as const) : ("aucun" as const) },
             ...(montee
               ? [{ n: 7, titre: "La montée en gamme", texte: `Le ${produit.nom} est le bon choix pour vous : il répond à tout ce que vous m'avez dit.`, visuel: "montee" as const }]
@@ -226,6 +232,7 @@ export async function POST(req: Request) {
             capitonneMain: { produit: capitonneMain.produit, montee: capitonneMain.montee },
             label: e.label,
             differences: t.montee,
+            resumeReponses: e.resumeReponses,
             messages,
           };
         },

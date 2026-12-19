@@ -96,3 +96,18 @@
 @media (prefers-reduced-motion: reduce) {
   .adl-entree, .adl-pose, .adl-revelation, .adl-monte, .adl-point { animation: none; }
 }
+
+/* Révélation du matelas (rythme de la déballe, 18-19/12/2026) : le lever de rideau, 1,8 s.
+   0 à 0,4 s la carte se pose en bleu nuit ; 0,4 à 1,8 s la lumière se lève sur la photo ;
+   1,6 à 2,1 s le badge, la marque, le nom et le prix arrivent un à un ; le filet or fait une fois le tour (2 s). */
+@keyframes adl-rideau-pose { from { opacity: 0; transform: translateY(10px); } }
+@keyframes adl-rideau-lumiere { from { opacity: 0; filter: brightness(0.35); } }
+@keyframes adl-filet { from { stroke-dashoffset: 100; } }
+.adl-rideau { animation: adl-rideau-pose 400ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.adl-rideau-lumiere { animation: adl-rideau-lumiere 1400ms ease-out 400ms both; }
+.adl-rideau-texte { animation: adl-entree 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.adl-filet { animation: adl-filet 2000ms ease-in-out 200ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .adl-rideau, .adl-rideau-lumiere, .adl-rideau-texte, .adl-filet { animation: none; }
+}
+.adl-sans-anim, .adl-sans-anim * { animation: none !important; }
