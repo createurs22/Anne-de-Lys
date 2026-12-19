@@ -106,3 +106,36 @@ export async function synchroniserAppareil() {
 export function nouvelId() {
   return `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
+
+// ——— La conversation en cours (19/12/2026) ———
+// Gardée sur l'appareil à chaque message, pour qu'un rechargement de la page ne fasse jamais repartir de zéro.
+// L'identifiant est aussi mis dans l'adresse (/chat?c=…) : recharger reprend la même conversation.
+const CLE_EN_COURS = "anne-de-lys:conversation-en-cours";
+export type ConversationEnCours = { id: string; messages: UIMessage[]; nom?: string; majLe: string };
+
+export function lireEnCours(): ConversationEnCours | null {
+  try {
+    const v = localStorage.getItem(CLE_EN_COURS);
+    return v ? (JSON.parse(v) as ConversationEnCours) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function ecrireEnCours(c: Omit<ConversationEnCours, "majLe">) {
+  try {
+    localStorage.setItem(CLE_EN_COURS, JSON.stringify({ ...c, majLe: new Date().toISOString() }));
+  } catch {
+    /* stockage plein ou indisponible : on ne bloque pas la conversation */
+  }
+}
+
+export function oublierEnCours() {
+  try {
+    const c = lireEnCours();
+    localStorage.removeItem(CLE_EN_COURS);
+    if (c) localStorage.removeItem(`adl:compo:${c.id}`);
+  } catch {
+    /* rien à faire */
+  }
+}
