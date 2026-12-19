@@ -10,7 +10,7 @@ export const ligneMonLit = z.object({
   categorie: z.union([categorie, z.literal("service")]),
   dimension: z.string().optional().describe("ex. 160x200, 2x80x200, 65x65"),
   quantite: z.number().int().min(1).default(1),
-  prixUnitaire: z.number().describe("Prix TTC unitaire renvoyé par rechercher_produits"),
+  prixUnitaire: z.number().describe("Prix TTC unitaire renvoyé par rechercher_produits (prixTTC). Le site le vérifie dans le catalogue."),
   pourquoi: z.string().describe("En une phrase, pourquoi ce produit répond au problème du client"),
   choisi: z
     .boolean()
@@ -41,14 +41,26 @@ export const etatMonLit = z.object({
   aVerifier: z.array(z.string()).optional().describe("Points à vérifier avant commande"),
 });
 
-export type EtatMonLit = z.infer<typeof etatMonLit>;
+// Ce que le site affiche et garde : les lignes portent en plus le prix conseillé par la marque,
+// ajouté côté serveur depuis le catalogue (Anne ne le remplit pas).
+export const ligneAffichee = ligneMonLit.extend({ prixConseille: z.number().nullable().optional() });
+export const etatAffiche = etatMonLit.extend({ lignes: z.array(ligneAffichee) });
 
-export type LigneMonLit = z.infer<typeof ligneMonLit>;
+export type EtatMonLit = z.infer<typeof etatAffiche>;
+
+export type LigneMonLit = z.infer<typeof ligneAffichee>;
 
 // Un produit n'entre dans le lit qu'au choix du client (« C'est celui-là ») : avant, c'est une piste.
 // Même règle pour le matelas, le sommier, les pieds, la tête de lit et la protection (test du 18/12/2026).
 // Les services (livraison, installation) ne sont pas des pistes.
 export const estPiste = (l: LigneMonLit) => l.categorie !== "service" && !l.choisi;
+
+// Total des prix conseillés, seulement si chaque produit payant du lit en a un (sinon pas de référence).
+export function totalConseilleMonLit(etat?: EtatMonLit) {
+  const lignes = (etat?.lignes ?? []).filter((l) => !estPiste(l) && l.categorie !== "service" && l.prixUnitaire > 0);
+  if (!lignes.length || lignes.some((l) => !l.prixConseille)) return null;
+  return lignes.reduce((s, l) => s + (l.prixConseille ?? 0) * (l.quantite ?? 1), 0);
+}
 
 export function totalMonLit(etat?: EtatMonLit) {
   return (etat?.lignes ?? []).filter((l) => !estPiste(l)).reduce((s, l) => s + l.prixUnitaire * (l.quantite ?? 1), 0);

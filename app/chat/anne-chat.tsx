@@ -51,13 +51,14 @@ function dernierEtat(messages: UIMessage[]): EtatMonLit | undefined {
   for (let i = messages.length - 1; i >= 0; i--) {
     const parts = messages[i].parts;
     for (let j = parts.length - 1; j >= 0; j--) {
-      const part = parts[j] as { type: string; state?: string; input?: unknown };
+      const part = parts[j] as { type: string; state?: string; input?: unknown; output?: { etat?: EtatMonLit } };
       if (
         part.type === "tool-mettre_a_jour_mon_lit" &&
         (part.state === "input-available" || part.state === "output-available") &&
         part.input
       ) {
-        return part.input as EtatMonLit;
+        // Les prix revérifiés par le site (prix d'Anne et prix conseillé) dès qu'ils sont là.
+        return part.output?.etat ?? (part.input as EtatMonLit);
       }
     }
   }

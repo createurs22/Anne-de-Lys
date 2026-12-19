@@ -4,7 +4,8 @@
 import { Check, Pencil, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { estPiste, type EtatMonLit, type LigneMonLit } from "@/lib/mon-lit";
+import { estPiste, totalConseilleMonLit, type EtatMonLit, type LigneMonLit } from "@/lib/mon-lit";
+import { PrixAnne } from "@/components/anne/prix-anne";
 import { cn } from "@/lib/utils";
 import { dimensionLisible, euros, type VueProduit } from "@/lib/vue-produit";
 import { lireConfort } from "@/components/anne/echelle-confort";
@@ -90,7 +91,17 @@ function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
         </span>
         {ligne.dimension && <span className="text-xs text-graphite">{dimensionLisible(ligne.dimension)} cm</span>}
       </span>
-      <span className="whitespace-nowrap text-[15px] font-medium text-navy">{prix}</span>
+      {ligne.prixConseille && ligne.prixUnitaire > 0 ? (
+        <PrixAnne
+          prix={ligne.prixUnitaire * (ligne.quantite ?? 1)}
+          prixConseille={ligne.prixConseille * (ligne.quantite ?? 1)}
+          taille="ligne"
+          align="end"
+          className="shrink-0"
+        />
+      ) : (
+        <span className="whitespace-nowrap text-[15px] font-medium text-navy">{prix}</span>
+      )}
     </>
   );
 
@@ -365,14 +376,16 @@ export function PanneauMonLit({
             )}
 
             {total > 0 && (
-              <div className="flex flex-col gap-1 px-1">
-                <div className="flex items-baseline justify-between">
-                  <span className="text-sm text-graphite">Total</span>
-                  <span className="font-serif text-[32px] leading-none text-navy">{euros(total)}</span>
-                </div>
-                <p className="text-xs text-graphite">
-                  Prix TTC, éco-participation incluse. 100 nuits pour l&apos;adopter.
-                </p>
+              <div className="flex flex-col gap-3 rounded-[20px] bg-navy p-5 text-ivory">
+                <p className="text-sm text-ivory/80">Total de votre lit</p>
+                <PrixAnne
+                  prix={total}
+                  prixConseille={totalConseilleMonLit(etat)}
+                  marque="Epeda"
+                  taille="total"
+                  surNuit
+                  mention="Prix TTC, éco-participation incluse. 100 nuits pour l'adopter."
+                />
               </div>
             )}
 

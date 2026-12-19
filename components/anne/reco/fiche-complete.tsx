@@ -6,7 +6,8 @@ import Image from "next/image";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { dimensionLisible, euros, type VueProduit } from "@/lib/vue-produit";
+import { dimensionLisible, type VueProduit } from "@/lib/vue-produit";
+import { PrixAnne } from "@/components/anne/prix-anne";
 
 const ONGLETS = ["En coupe", "Fiche technique", "Garanties"] as const;
 
@@ -120,7 +121,9 @@ export function FicheComplete({
           )}
         </div>
         <div className="flex items-center justify-between gap-4 border-t border-linen bg-white px-5 py-4">
-          {produit.prix !== null && <span className="font-serif text-[28px] text-navy">{euros(produit.prix)}</span>}
+          {produit.prix !== null && (
+            <PrixAnne prix={produit.prix} prixConseille={produit.prixConseille} marque={produit.marque} taille="encart" />
+          )}
           {onChoisir && (
             <button onClick={onChoisir} className="min-h-11 flex-1 rounded-full bg-navy px-6 text-sm font-medium text-ivory sm:flex-none">
               C&apos;est celui-là

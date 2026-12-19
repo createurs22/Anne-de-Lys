@@ -12,7 +12,8 @@ export type VueProduit = {
   description: string | null;
   fabriqueEnFrance: boolean;
   dimension: string | null; // « 160x200 »
-  prix: number | null; // TTC pour la dimension
+  prix: number | null; // TTC pour la dimension : le prix d'Anne pour les matelas et sommiers Epeda
+  prixConseille: number | null; // prix conseillé par la marque, affiché en référence (null hors règle du prix d'Anne)
   photo: string | null;
   photoCoupe: string | null;
   photoAmbiance: string | null;

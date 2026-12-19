@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { estPiste, totalMonLit } from "@/lib/mon-lit";
+import { estPiste, totalConseilleMonLit, totalMonLit } from "@/lib/mon-lit";
+import { PrixAnne } from "@/components/anne/prix-anne";
 import { lireRecap } from "@/lib/serveur/recap";
 import { vueParRef } from "@/lib/serveur/produits";
 import { dimensionLisible, euros } from "@/lib/vue-produit";
@@ -111,18 +112,33 @@ async function Contenu({ params }: { params: PageProps<"/mon-lit/[jeton]">["para
                     </span>
                   )}
                 </span>
-                <span className={`whitespace-nowrap text-[15px] ${piste ? "text-graphite" : "font-medium text-navy"}`}>
-                  {l.prixUnitaire === 0 ? "Offert" : euros(l.prixUnitaire * (l.quantite ?? 1))}
-                </span>
+                {!piste && l.prixConseille && l.prixUnitaire > 0 ? (
+                  <PrixAnne
+                    prix={l.prixUnitaire * (l.quantite ?? 1)}
+                    prixConseille={l.prixConseille * (l.quantite ?? 1)}
+                    taille="ligne"
+                    align="end"
+                    className="shrink-0"
+                  />
+                ) : (
+                  <span className={`whitespace-nowrap text-[15px] ${piste ? "text-graphite" : "font-medium text-navy"}`}>
+                    {l.prixUnitaire === 0 ? "Offert" : euros(l.prixUnitaire * (l.quantite ?? 1))}
+                  </span>
+                )}
               </li>
             );
           })}
         </ul>
-        <div className="mt-2 flex items-baseline justify-between px-1">
-          <span className="text-sm text-graphite">Total</span>
-          <span className="font-serif text-[32px] leading-none text-navy">{euros(total)}</span>
+        <div className="mt-2 flex flex-col gap-3 rounded-[20px] bg-navy p-5 text-ivory">
+          <p className="text-sm text-ivory/80">Total du lit</p>
+          <PrixAnne
+            prix={total}
+            prixConseille={totalConseilleMonLit(recap.etat)}
+            taille="total"
+            surNuit
+            mention="Prix TTC, éco-participation incluse. Les pistes pas encore choisies ne sont pas comptées."
+          />
         </div>
-        <p className="px-1 text-xs text-graphite">Prix TTC, éco-participation incluse. Les pistes pas encore choisies ne sont pas comptées.</p>
       </section>
 
       {epeda && (

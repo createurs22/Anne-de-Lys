@@ -13,6 +13,8 @@ import { Preuves } from "@/components/anne/preuves";
 import { MarqueProduit } from "@/components/anne/marque-produit";
 import { FicheComplete } from "@/components/anne/reco/fiche-complete";
 import { SchemaCoupe, SchemaZones } from "./schemas";
+import { PrixAnne } from "@/components/anne/prix-anne";
+import { ArrowRight } from "lucide-react";
 
 const mots = (t: string) => t.trim().split(/\s+/).length;
 // Rythme (DA, 18/12/2026 au soir) : « Anne écrit… » 0,9 s (1,2 s au-delà de 35 mots) ;
@@ -77,11 +79,11 @@ function EncartMeilleur({ d }: { d: Deballe }) {
     <div className="mt-3 rounded-2xl border border-gold p-4">
       <p className="text-[11px] font-medium tracking-[0.18em] text-gold-deep">SI VOUS VOULEZ VOUS FAIRE PLAISIR</p>
       <MarqueProduit produit={d.montee} className="mt-2" />
-      <div className="mt-1 flex items-baseline justify-between gap-3">
-        <p className="font-serif text-[28px] leading-none text-navy">{d.montee.nom}</p>
-        {d.montee.prix !== null && <p className="text-lg font-medium text-navy">{euros(d.montee.prix)}</p>}
-      </div>
+      <p className="mt-1 font-serif text-[28px] leading-none text-navy">{d.montee.nom}</p>
       {d.differences && <p className="mt-2 text-sm text-graphite">{d.differences}</p>}
+      {d.montee.prix !== null && (
+        <PrixAnne prix={d.montee.prix} prixConseille={d.montee.prixConseille} marque={d.montee.marque} taille="encart" className="mt-3" />
+      )}
     </div>
   );
 }
@@ -115,8 +117,8 @@ function CarteProduitDeballe({ p, capitonne, onFiche }: { p: VueProduit; capiton
               {[p.dimension && dimensionLisible(p.dimension), p.epaisseurCm && `${p.epaisseurCm} cm`].filter(Boolean).join(" · ")}
             </p>
           </div>
-          {p.prix !== null && <p className="text-lg font-medium text-navy">{euros(p.prix)}</p>}
         </div>
+        {p.prix !== null && <PrixAnne prix={p.prix} prixConseille={p.prixConseille} marque={p.marque} taille="face" className="mt-2" />}
         <button onClick={onFiche} className="mt-2 min-h-11 self-start text-sm text-gold-deep underline underline-offset-4">
           Voir la fiche
         </button>
@@ -156,13 +158,15 @@ function FaceAFacePhotos({
             }
           >
             {p.photo ? <PhotoProduit produit={p} className="aspect-square w-full" sizes="45vw" /> : <span className="aspect-square w-full bg-ivory" />}
-            <span className="flex flex-1 flex-col gap-0.5 p-3">
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5 p-3">
               <MarqueProduit produit={p} className="text-[11px]" />
               <span className="font-serif text-[24px] leading-tight text-navy">{p.nom}</span>
               <span className="text-xs text-graphite">
                 {[p.epaisseurCm && `${p.epaisseurCm} cm`, zones && `${zones} zones`].filter(Boolean).join(" · ")}
               </span>
-              {p.prix !== null && <span className="mt-1 text-[15px] font-medium text-navy">{euros(p.prix)}</span>}
+              {p.prix !== null && (
+                <PrixAnne prix={p.prix} prixConseille={p.prixConseille} marque={p.marque} taille="face" className="mt-2" />
+              )}
               <span className="mt-2 text-xs text-gold-deep">{estChoisi ? "Votre choix" : "Toucher pour choisir"}</span>
             </span>
           </button>
@@ -172,59 +176,72 @@ function FaceAFacePhotos({
   );
 }
 
-// La révélation : le lever de rideau, puis le filet or fait une seule fois le tour de la carte.
-// Un toucher sur la carte passe l'animation. Sans animation (réglage du téléphone), tout est affiché d'emblée.
-function Revelation({ p, onFiche }: { p: VueProduit; onFiche: () => void }) {
-  const [passe, setPasse] = useState(false);
+// La révélation : le lever de rideau, puis un trait d'or fait une seule fois le tour de la carte
+// (prompt CTO du 19/12/2026, section 4). Total 1,8 s pour le rideau ; un toucher sur la carte saute à la fin.
+// Les styles de base sont l'état final : sans animation (toucher, réglage du téléphone, rechargement), tout est en place.
+function Revelation({ p, anime, onFiche }: { p: VueProduit; anime: boolean; onFiche: () => void }) {
+  const [passe, setPasse] = useState(!anime);
+  const texte = (i: number) => ({ animationDelay: `${1600 + i * 80}ms` });
   return (
     <div
-      className={"adl-rideau relative overflow-hidden rounded-[20px] bg-navy text-ivory" + (passe ? " adl-sans-anim" : "")}
+      className={"adl-rideau relative overflow-hidden rounded-[20px] bg-navy text-ivory md:grid md:grid-cols-2" + (passe ? " adl-sans-anim" : "")}
       onClick={() => setPasse(true)}
     >
-      <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden preserveAspectRatio="none">
+      {/* Le filet or de la carte, fermé une fois le tour fait */}
+      <span aria-hidden className="adl-filet-ferme pointer-events-none absolute inset-0 rounded-[20px] border border-gold-light" />
+      {/* Le trait d'or qui fait le tour, une seule fois */}
+      <svg className="adl-trace pointer-events-none absolute inset-0 h-full w-full overflow-visible" aria-hidden>
         <rect
-          width="100%"
-          height="100%"
-          rx="20"
+          x="0.75"
+          y="0.75"
+          width="99%"
+          height="99%"
+          rx="19.5"
           fill="none"
           stroke="#C9A55A"
-          strokeWidth="3"
-          pathLength={100}
-          strokeDasharray="100"
-          className="adl-filet"
+          strokeWidth="1.5"
+          pathLength={1000}
+          strokeDasharray="120 880"
+          className="adl-trace-trait"
+          style={{ width: "calc(100% - 1.5px)", height: "calc(100% - 1.5px)" }}
         />
       </svg>
       {p.photo ? (
-        <div className="adl-rideau-lumiere m-2 overflow-hidden rounded-2xl bg-ivory">
-          <PhotoProduit produit={p} ambiance className="aspect-[4/3]" />
+        <div className="relative m-2 overflow-hidden rounded-2xl bg-ivory md:m-3">
+          <PhotoProduit produit={p} ambiance className="aspect-[4/3] md:h-full" />
+          {/* Le voile bleu nuit, qui s'ouvre comme deux rideaux */}
+          <span aria-hidden className="adl-voile adl-voile-g absolute inset-y-0 left-0 w-1/2 bg-navy" />
+          <span aria-hidden className="adl-voile adl-voile-d absolute inset-y-0 right-0 w-1/2 bg-navy" />
         </div>
       ) : null}
-      <div className="flex flex-col gap-1 px-5 pb-5 pt-3">
-        <p className="adl-rideau-texte text-[11px] font-medium tracking-[0.18em] text-gold-light" style={{ animationDelay: "1600ms" }}>
-          CHOISI POUR VOUS
+      <div className="flex flex-col gap-1 px-5 pb-5 pt-3 md:justify-center md:py-6">
+        <p className="adl-rideau-texte text-[11px] font-medium tracking-[0.18em] text-gold-light" style={texte(0)}>
+          LE CHOIX D&apos;ANNE
         </p>
-        <p className="adl-rideau-texte flex items-center gap-2 text-xs text-ivory/80" style={{ animationDelay: "1750ms" }}>
+        <p className="adl-rideau-texte flex items-center gap-2 text-xs text-ivory/80" style={texte(1)}>
           {p.logoMarque && <Image src={p.logoMarque} alt="" width={20} height={20} unoptimized className="size-5 rounded-sm object-contain" />}
           <span>
             <span className="font-medium text-ivory">{p.marque}</span> · {p.collection}
           </span>
         </p>
-        <p className="adl-rideau-texte font-serif text-[40px] leading-none" style={{ animationDelay: "1900ms" }}>
+        <p className="adl-rideau-texte font-serif text-[40px] leading-none md:text-[48px]" style={texte(2)}>
           {p.nom}
         </p>
-        <div className="adl-rideau-texte mt-1 flex items-end justify-between gap-3" style={{ animationDelay: "2050ms" }}>
-          <span className="text-sm text-ivory/80">
-            {[p.dimension && dimensionLisible(p.dimension), p.epaisseurCm && `${p.epaisseurCm} cm`].filter(Boolean).join(" · ")}
-          </span>
-          {p.prix !== null && <span className="text-xl font-medium">{euros(p.prix)}</span>}
-        </div>
+        <p className="adl-rideau-texte text-sm text-ivory/80" style={texte(2)}>
+          {[p.dimension && dimensionLisible(p.dimension), p.epaisseurCm && `${p.epaisseurCm} cm`].filter(Boolean).join(" · ")}
+        </p>
+        {p.prix !== null && (
+          <div className="adl-rideau-texte mt-3 border-t border-linen/25 pt-3" style={texte(3)}>
+            <PrixAnne prix={p.prix} prixConseille={p.prixConseille} marque={p.marque} taille="carte" surNuit />
+          </div>
+        )}
         <button
           onClick={(e) => {
             e.stopPropagation();
             onFiche();
           }}
           className="adl-rideau-texte mt-3 min-h-11 self-start text-sm text-gold-light underline underline-offset-4"
-          style={{ animationDelay: "2050ms" }}
+          style={texte(4)}
         >
           Voir la fiche
         </button>
@@ -233,15 +250,20 @@ function Revelation({ p, onFiche }: { p: VueProduit; onFiche: () => void }) {
   );
 }
 
-// Pause 2 : le bouton le plus important de la déballe.
+// Pause 2 : le bouton le plus important de la déballe (bleu nuit, arrondi 18 px, filet or clair intérieur).
 function BoutonDecouvrir({ resume, onClick }: { resume?: string; onClick: () => void }) {
   return (
     <div className="flex flex-col gap-2">
-      <button onClick={onClick} className="w-full rounded-[20px] bg-navy p-1.5 text-left text-ivory">
-        <span className="flex flex-col gap-1 rounded-2xl border border-gold-light px-5 py-4">
-          <span className="text-[11px] font-medium tracking-[0.18em] text-gold-light">CHOISI POUR VOUS</span>
-          <span className="font-serif text-[28px] leading-tight">
-            Découvrir <i>mon</i> matelas
+      <button onClick={onClick} className="w-full rounded-[18px] bg-navy p-1.5 text-left text-ivory">
+        <span className="flex items-center justify-between gap-4 rounded-[13px] border border-gold-light px-5 py-4">
+          <span className="flex flex-col gap-1">
+            <span className="text-[11px] font-medium tracking-[0.18em] text-gold-light">CHOISI POUR VOUS</span>
+            <span className="font-serif text-[28px] leading-tight">
+              Découvrir <i>mon</i> matelas
+            </span>
+          </span>
+          <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-full border border-gold-light text-gold-light">
+            <ArrowRight className="size-5" />
           </span>
         </span>
       </button>
@@ -346,10 +368,14 @@ export function DeballeAnne({
 
   const avancer = (p: string) => setPausesPassees((s) => new Set(s).add(p));
 
+  // « Passer la présentation » mène directement à la révélation ; la suite se joue ensuite normalement.
+  const iRevelation = d.messages.findIndex((m) => m.visuel === "revelation");
   const passer = () => {
     setPausesPassees(new Set(["voir", "decouvrir"]));
-    setRegardFini(true);
-    setVus(total);
+    if (iRevelation < 0 || vus > iRevelation) {
+      setRegardFini(true);
+      setVus(total);
+    } else setVus(iRevelation + 1);
     setPhase("visuel");
   };
 
@@ -362,7 +388,7 @@ export function DeballeAnne({
       case "coupe":
         return <SchemaCoupe capitonne={d.produit.capitonne} garnissage={phraseGarnissage(d.produit.garnissage)} />;
       case "revelation":
-        return <Revelation p={d.produit} onFiche={() => setFiche(d.produit)} />;
+        return <Revelation p={d.produit} anime={enDirect} onFiche={() => setFiche(d.produit)} />;
       case "produit":
         return <CarteProduitDeballe p={d.produit} capitonne={d.produit.capitonne} onFiche={() => setFiche(d.produit)} />;
       case "reassurance":
@@ -389,7 +415,7 @@ export function DeballeAnne({
 
   return (
     <div className="my-2 flex flex-col gap-5">
-      {!fini && (
+      {!fini && (iRevelation < 0 || vus <= iRevelation) && (
         <div className="-mb-2 flex justify-end">
           <button onClick={passer} className="min-h-11 text-sm text-gold-deep underline underline-offset-4">
             Passer la présentation
