@@ -2,12 +2,13 @@
 // Chaque couche descend se poser (600 ms) quand Anne l'ajoute.
 import { cn } from "@/lib/utils";
 
+// Ordre des segments (19/12/2026, 18 h) : matelas, sommier, pieds, tête de lit, protection.
 export const COUCHES = [
-  { cle: "tete_de_lit", nom: "Tête" },
-  { cle: "protection", nom: "Protection" },
   { cle: "matelas", nom: "Matelas" },
   { cle: "sommier", nom: "Sommier" },
   { cle: "pieds", nom: "Pieds" },
+  { cle: "tete_de_lit", nom: "Tête" },
+  { cle: "protection", nom: "Protection" },
 ] as const;
 
 export type CleCouche = (typeof COUCHES)[number]["cle"];

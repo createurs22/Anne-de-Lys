@@ -70,9 +70,11 @@ export type OptionSommier = {
   role: "concu" | "aussi";
   confort: string | null;
   hauteurCm: number | null;
+  coloris: string[];
 };
 export type OptionPieds = { vue: VueProduit; hauteur: number; teinte: string };
-export type OptionTete = { vue: VueProduit; coloris: string[] };
+// vueDebord : la même tête dans la largeur au-dessus (environ 10 cm de débord de chaque côté), quand elle existe.
+export type OptionTete = { vue: VueProduit; vueDebord?: VueProduit; coloris: string[]; hauteurCm: number | null };
 export type OptionsProjet = {
   dimension: string;
   matelas: VueProduit;
@@ -89,18 +91,35 @@ export type Compo = {
   dimension: string;
   sommierRef?: string | null;
   sommierFormat?: "un" | "deux"; // un sommier d'un bloc, ou deux sommiers jumelés
-  gardeSommier?: boolean;
+  gardeSommier?: boolean; // undefined : question pas encore posée ; true : il garde le sien (on ne vend que le matelas)
   installation?: boolean; // livraison dans la chambre, installation et reprise : cochée par le client (offerte avec le lit complet)
   hauteurPieds?: number;
   piedsRef?: string | null;
   coloris?: string | null;
   teteRef?: string | null;
+  teteDebord?: boolean; // tête plus large que le lit (environ 10 cm de chaque côté)
+  colorisTete?: string | null; // un autre coloris pour la tête de lit (sinon, celui de l'ensemble)
   pasDeTete?: boolean;
   protection?: boolean; // ajoutée par le client (sans sommier, elle est payante)
-  etape: number; // 1 matelas … 5 protection, 6 avant le paiement
+  etape: number; // 1 matelas, 2 sommier, 3 pieds, 4 tête de lit, 5 coloris (ordre du 19/12/2026, 18 h)
 };
 
-export const ETAPES = ["Matelas", "Sommier et pieds", "Coloris", "Tête de lit", "Protection"] as const;
+export const ETAPES = ["Matelas", "Sommier", "Pieds", "Tête de lit", "Coloris"] as const;
+
+export function teteChoisie(c: Compo, o: OptionsProjet) {
+  const t = c.teteRef ? o.tetes.find((x) => x.vue.ref === c.teteRef) : undefined;
+  if (!t) return undefined;
+  return { ...t, vue: c.teteDebord && t.vueDebord ? t.vueDebord : t.vue };
+}
+export const colorisDeLaTete = (c: Compo) => c.colorisTete ?? c.coloris ?? null;
+
+// Coloris de l'ensemble : ceux du sommier choisi, et de la tête de lit si elle existe dans ce coloris.
+export function colorisEnsemble(c: Compo, o: OptionsProjet) {
+  const s = sommierChoisi(c, o);
+  const t = teteChoisie(c, o);
+  const base = s ? s.coloris : t ? t.coloris : o.coloris;
+  return t && s ? base.filter((x) => t.coloris.includes(x)) : base;
+}
 
 // Noms des tissus tels qu'on les lit (le catalogue les donne sans accents) et une teinte pour la pastille.
 export const TISSUS: Record<string, { nom: string; teinte: string }> = {
@@ -142,7 +161,7 @@ export function phraseSommier(matelas: string, s: OptionSommier, aimeMoelleux: b
       : !aimeMoelleux && /ferme/.test(confort)
         ? "Vous aimez le ferme : c'est celui que je vous conseille."
         : "C'est celui que je vous conseille.";
-  return `Pour ${avecArticle(matelas)}, Epeda a conçu ${avecArticle(s.vue.nom)}. ${raison}`;
+  return `Pour ${avecArticle(matelas)}, Epeda a conçu le sommier ${s.vue.nom}. ${raison}`;
 }
 
 const ligne = (v: VueProduit, extra: Partial<LigneMonLit> = {}): LigneMonLit => ({
@@ -165,11 +184,26 @@ export function lignesProjet(c: Compo, o: OptionsProjet): LigneMonLit[] {
   const lignes: LigneMonLit[] = [ligne(o.matelas)];
   const sommier = sommierChoisi(c, o);
   const pieds = sommier && c.piedsRef ? o.pieds.find((p) => p.vue.ref === c.piedsRef) : undefined;
-  const tete = c.teteRef ? o.tetes.find((t) => t.vue.ref === c.teteRef) : undefined;
+  const tete = teteChoisie(c, o);
   const tissu = c.coloris ? ` · ${nomTissu(c.coloris)}` : "";
+  const tissuTete = colorisDeLaTete(c) ? ` · ${nomTissu(colorisDeLaTete(c)!)}` : "";
+  // Ordre du récapitulatif : matelas, sommier, tête de lit, pieds, livraison (19/12/2026, 18 h).
   if (sommier) lignes.push(ligne(sommier.vue, { nom: `Sommier ${sommier.vue.nom}${tissu}` }));
-  if (pieds) lignes.push(ligne(pieds.vue, { quantite: sommier?.deux ? 2 : 1, prixConseille: null }));
-  if (tete) lignes.push(ligne(tete.vue, { nom: `Tête de lit ${tete.vue.nom}${tissu}` }));
+  if (tete)
+    lignes.push(
+      ligne(tete.vue, {
+        nom: `Tête de lit ${tete.vue.nom}${tissuTete}${c.teteDebord ? ` · ${tete.vue.dimension} cm de large` : ""}`,
+        dimension: c.teteDebord ? undefined : (tete.vue.dimension ?? undefined),
+      })
+    );
+  if (pieds)
+    lignes.push(
+      ligne(pieds.vue, {
+        nom: `Pieds ${pieds.vue.nom.replace(/^Pieds /, "").replace(/ \(jeu de 4\)$/, "")}`,
+        quantite: sommier?.deux ? 2 : 1,
+        prixConseille: null,
+      })
+    );
   if (o.protection && (sommier || c.protection)) {
     lignes.push(
       sommier
@@ -228,13 +262,13 @@ export function cadeaux(c: Compo, o: OptionsProjet) {
 
 export const COUCHES = ["Matelas", "Sommier", "Pieds", "Tête", "Protection"] as const;
 // Ce que compte chaque couche (19/12/2026, 15 h) : Matelas = le matelas choisi ; Sommier = un sommier Epeda ajouté ;
-// Pieds = rattachés au sommier (un sommier ajouté remplit aussi cette couche) ; Tête = une tête de lit ajoutée ;
+// Pieds = un jeu de pieds choisi (étape à part depuis le 19/12/2026, 18 h) ; Tête = une tête de lit ajoutée ;
 // Protection = le protège-matelas (offert avec le sommier, ou ajouté). Matelas + sommier + tête + protège = 5 sur 5.
 export function couchesRemplies(c: Compo) {
   return {
     Matelas: true,
     Sommier: !!c.sommierRef,
-    Pieds: !!c.sommierRef,
+    Pieds: !!(c.sommierRef && c.piedsRef),
     Tête: !!c.teteRef,
     Protection: !!(c.sommierRef || c.protection),
   } as Record<(typeof COUCHES)[number], boolean>;

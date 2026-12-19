@@ -1,17 +1,19 @@
 "use client";
 
-// Le mode projet (prompt CTO du 19/12/2026, 1 h 25, section 4 ; maquettes « Le mode projet » de la DA).
-// Il démarre dès que le matelas est choisi. Étapes numérotées : Matelas ✓ · Sommier et pieds · Coloris ·
-// Tête de lit · Protection. Rien n'est coché d'avance : le client ajoute lui-même chaque élément.
-// Le chat reste disponible (« Une question ? »). « Mon lit » reste collé en bas, avec les cadeaux.
+// Le mode projet (prompt complet de la DA du 19/12/2026, 18 h, sections 5 et 6).
+// Entrée : « Vous gardez votre sommier actuel ? ». S'il le garde, on ne vend que le matelas (décision d'Alex, 18 h 36).
+// Sinon, ordre : matelas ✓ → sommier → pieds → tête de lit → coloris. Pas d'étape protection (le protège est un cadeau).
+// Rien n'est coché d'avance. Le lit se dessine à mesure ; « Votre lit prend forme » compte les couches.
 import { Check, Gift } from "lucide-react";
-import { prixLivraison } from "@/lib/livraison";
-import { useMemo } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { avecArticle, dimensionLisible, euros, type VueProduit, cm } from "@/lib/vue-produit";
 import { totalConseilleMonLit, totalMonLit, type EtatMonLit } from "@/lib/mon-lit";
+import { prixLivraison } from "@/lib/livraison";
 import {
   COUCHES,
+  colorisDeLaTete,
+  colorisEnsemble,
   couchesRemplies,
   ETAPES,
   HAUTEURS_PIEDS,
@@ -19,20 +21,63 @@ import {
   phraseSommier,
   sommierChoisi,
   SOMMIERS_INFO,
+  teteChoisie,
   TISSUS,
   type Compo,
   type OptionsProjet,
 } from "@/lib/projet";
+import { photoComposition } from "@/lib/photos-coloris";
 import { BulleAnne } from "@/components/anne/bulles";
 import { PhotoProduit } from "@/components/anne/carte-produit";
 import { PrixAnne } from "@/components/anne/prix-anne";
 import { Cadeaux } from "./cadeaux";
+import { DessinLit } from "./dessin-lit";
 
-const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const teinte = (c?: string | null) => (c ? (TISSUS[c]?.teinte ?? null) : null);
+const sansPieds = (nom: string) => nom.replace(/^Pieds /, "").replace(/ \(jeu de 4\)$/, "");
+const TEINTES_PIEDS: Record<string, string> = {
+  Wenge: "#3B2A20",
+  "Vernis Clair": "#D9B98C",
+  "Vernis Fonce": "#7A5235",
+  Bleu: "#2E4A7A",
+  Noir: "#1E1E1E",
+  Metalnoir: "#1E1E1E",
+  "Gris Metal": "#8E8C88",
+  "Acier Chrome": "#C9CCCF",
+  Metalmiroir: "#C9CCCF",
+  "Acier Brosse": "#B5B8BA",
+};
 
-// Une option à cocher : photo, étiquette, nom, description, prix.
+// Le total qui compte jusqu'à sa nouvelle valeur (300 ms) ; immédiat si l'utilisateur réduit les animations.
+function useCompte(cible: number) {
+  const [v, setV] = useState(cible);
+  const depart = useRef(cible);
+  useEffect(() => {
+    const de = depart.current;
+    if (de === cible) return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      depart.current = cible;
+      const id = requestAnimationFrame(() => setV(cible));
+      return () => cancelAnimationFrame(id);
+    }
+    const t0 = performance.now();
+    let id = 0;
+    const pas = (t: number) => {
+      const k = Math.min(1, (t - t0) / 300);
+      setV(Math.round(de + (cible - de) * k));
+      if (k < 1) id = requestAnimationFrame(pas);
+      else depart.current = cible;
+    };
+    id = requestAnimationFrame(pas);
+    return () => cancelAnimationFrame(id);
+  }, [cible]);
+  return v;
+}
+
+// Une option : sélection en bleu nuit et coche pleine ; non choisie, bordure lin et cercle gris vide.
 function CarteOption({
   vue,
+  titre,
   etiquette,
   description,
   coche,
@@ -41,6 +86,7 @@ function CarteOption({
   pastille,
 }: {
   vue: VueProduit;
+  titre: string;
   etiquette?: string;
   description?: string | null;
   coche: boolean;
@@ -66,7 +112,7 @@ function CarteOption({
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5 py-1 pr-1">
         {etiquette && <span className="text-[10px] font-medium tracking-[0.16em] text-gold-deep">{etiquette.toUpperCase()}</span>}
-        <span className="text-[15px] font-medium text-navy">{vue.nom}</span>
+        <span className="text-[15px] font-medium text-navy">{titre}</span>
         {description && <span className="text-xs text-graphite">{description}</span>}
         <span className="mt-auto flex items-end justify-between gap-2 pt-1">
           {vue.prix !== null &&
@@ -104,32 +150,129 @@ function Lien({ children, onClick }: { children: React.ReactNode; onClick: () =>
   );
 }
 
-function EtapeSommier({
-  compo,
-  o,
-  aimeMoelleux,
-  accesDifficile,
-  maj,
+function Choix<T extends string | number>({
+  valeurs,
+  valeur,
+  libelle,
+  onChoisir,
+  aria,
 }: {
-  compo: Compo;
-  o: OptionsProjet;
-  aimeMoelleux: boolean;
-  accesDifficile: boolean;
-  maj: (c: Partial<Compo>) => void;
+  valeurs: readonly T[];
+  valeur: T | undefined;
+  libelle: (v: T) => string;
+  onChoisir: (v: T) => void;
+  aria: string;
 }) {
+  return (
+    <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={aria}>
+      {valeurs.map((v) => (
+        <button
+          key={v}
+          role="radio"
+          aria-checked={valeur === v}
+          onClick={() => onChoisir(v)}
+          className={cn(
+            "min-h-11 rounded-full border px-5 text-sm",
+            valeur === v ? "border-navy bg-navy text-ivory" : "border-linen bg-white text-navy"
+          )}
+        >
+          {libelle(v)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Les icônes de la barre de progression (trait, 20 px).
+function IconeEtape({ i }: { i: number }) {
+  const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" aria-hidden>
+      {i === 0 && <rect x="3" y="9" width="18" height="7" rx="2.5" {...p} />}
+      {i === 1 && (
+        <g {...p}>
+          <rect x="3" y="10" width="18" height="6" rx="1" />
+          <path d="M7 10v6M11 10v6M15 10v6" />
+        </g>
+      )}
+      {i === 2 && (
+        <g {...p}>
+          <path d="M4 9h16" />
+          <path d="M6 9v9M18 9v9" />
+        </g>
+      )}
+      {i === 3 && (
+        <g {...p}>
+          <rect x="4" y="4" width="16" height="9" rx="2" />
+          <path d="M4 13v6h16v-6" />
+        </g>
+      )}
+      {i === 4 && (
+        <g {...p}>
+          <circle cx="12" cy="12" r="8" />
+          <path d="M12 4a8 8 0 0 1 0 16" fill="currentColor" stroke="none" opacity="0.35" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
+function Progression({ etape, faites, allerA }: { etape: number; faites: Record<number, boolean>; allerA: (e: number) => void }) {
+  return (
+    <ol className="m-0 grid list-none grid-cols-5 p-0" aria-label="Étapes de votre lit">
+      {ETAPES.map((nom, i) => {
+        const num = i + 1;
+        const fait = faites[num] && num !== etape;
+        const enCours = num === etape;
+        return (
+          <li key={nom} className="relative flex flex-col items-center gap-1">
+            {i > 0 && (
+              <span
+                aria-hidden
+                className={cn("adl-filet-remplit absolute right-1/2 top-[21px] h-px w-full -translate-x-[22px]", faites[num - 1] ? "bg-gold" : "bg-linen")}
+                style={{ width: "calc(100% - 44px)" }}
+              />
+            )}
+            <button
+              onClick={() => num > 1 && allerA(num)}
+              disabled={num === 1}
+              aria-current={enCours ? "step" : undefined}
+              aria-label={`${nom}${fait ? ", fait" : enCours ? ", en cours" : ""}`}
+              className={cn(
+                "relative flex size-11 items-center justify-center rounded-full border",
+                fait ? "border-navy bg-navy text-ivory" : enCours ? "border-gold border-2 bg-white text-navy" : "border-linen bg-white text-graphite"
+              )}
+            >
+              <IconeEtape i={i} />
+              {fait && (
+                <span className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-gold text-white">
+                  <Check className="size-2.5" strokeWidth={3} aria-hidden />
+                </span>
+              )}
+            </button>
+            <span className={cn("text-[11px]", enCours ? "text-navy" : "text-graphite")}>{nom}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+type PropsEtape = { compo: Compo; o: OptionsProjet; maj: (c: Partial<Compo>) => void };
+
+function EtapeSommier({ compo, o, maj, aimeMoelleux, accesDifficile }: PropsEtape & { aimeMoelleux: boolean; accesDifficile: boolean }) {
   const conseille = o.sommiers[0];
   const sommier = sommierChoisi(compo, o);
   const deuxFormats = o.sommiers.some((s) => s.vueJumeles);
   const format = compo.sommierFormat ?? (accesDifficile ? "deux" : "un");
   const vueFormat = (s: (typeof o.sommiers)[number]) => (format === "deux" && s.vueJumeles ? s.vueJumeles : s.vue);
-  const largeurJumele = conseille?.vueJumeles?.dimension?.match(/^2x(\d+)x(\d+)$/);
-  const hauteurs = HAUTEURS_PIEDS.filter((h) => o.pieds.some((p) => p.hauteur === h));
+  const jum = (conseille?.vueJumeles?.dimension ?? conseille?.vue.dimension)?.match(/^2x(\d+)x(\d+)$/);
+  const dOffice = !!conseille?.vue.dimension?.startsWith("2x"); // 180 et 200 : deux sommiers d'office
   if (!conseille) return <BulleAnne>Je n&apos;ai pas de sommier associé à ce matelas dans ma sélection : passons à la suite.</BulleAnne>;
   return (
     <div className="flex flex-col gap-4">
-      <BulleAnne>Composez votre lit complet : je vous offre le protège-matelas, et la livraison jusque dans votre chambre.</BulleAnne>
       <BulleAnne>{phraseSommier(o.matelas.nom, conseille, aimeMoelleux)}</BulleAnne>
-      {deuxFormats && largeurJumele && (
+      {deuxFormats && jum && (
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Un sommier ou deux">
             {(["un", "deux"] as const).map((f) => (
@@ -137,239 +280,314 @@ function EtapeSommier({
                 key={f}
                 role="radio"
                 aria-checked={format === f}
-                onClick={() => maj({ sommierFormat: f, ...(compo.sommierRef ? { piedsRef: compo.piedsRef } : {}) })}
-                className={cn(
-                  "min-h-12 rounded-2xl border px-3 text-sm",
-                  format === f ? "border-navy bg-navy text-ivory" : "border-linen bg-white text-navy"
-                )}
+                onClick={() => maj({ sommierFormat: f })}
+                className={cn("min-h-12 rounded-2xl border px-3 text-sm", format === f ? "border-navy bg-navy text-ivory" : "border-linen bg-white text-navy")}
               >
-                {f === "un"
-                  ? `Un sommier ${dimensionLisible(compo.dimension)}`
-                  : `Deux sommiers ${largeurJumele[1]} × ${largeurJumele[2]}`}
+                {f === "un" ? `Un sommier ${dimensionLisible(compo.dimension)}` : `Deux sommiers ${jum[1]} × ${jum[2]}`}
               </button>
             ))}
           </div>
-          <p className="text-xs text-graphite">
-            {accesDifficile
-              ? `Avec votre accès, je vous conseille deux sommiers ${largeurJumele[1]} × ${largeurJumele[2]} : ils se montent plus facilement. Le matelas reste un ${dimensionLisible(compo.dimension)}.`
-              : `Les deux vont très bien : deux sommiers se montent plus facilement dans un escalier étroit. Le matelas reste un ${dimensionLisible(compo.dimension)}.`}
-          </p>
+          <p className="text-xs text-graphite">Le matelas reste un {dimensionLisible(compo.dimension)}.</p>
         </div>
       )}
-      {!sommier && !compo.gardeSommier && (
-        <button
-          onClick={() => maj({ sommierRef: conseille.vue.ref, sommierFormat: format, gardeSommier: false })}
-          className="min-h-12 w-full rounded-full bg-navy px-6 text-[15px] font-medium text-ivory"
-        >
-          Ajouter le sommier {conseille.vue.nom} à mon lit
-        </button>
+      {(format === "deux" || dOffice) && (accesDifficile || (sommier?.deux ?? false)) && (
+        <BulleAnne key="escalier">Deux sommiers : votre escalier vous remerciera.</BulleAnne>
+      )}
+      {dOffice && jum && (
+        <p className="text-xs text-graphite">
+          En {dimensionLisible(compo.dimension)}, le sommier se fait en deux parties de {jum[1]} × {jum[2]} : elles passent partout.
+        </p>
       )}
       <div className="flex flex-col gap-2">
         {o.sommiers.map((s) => (
           <CarteOption
             key={s.vue.ref}
             vue={vueFormat(s)}
-            etiquette={s.role === "concu" ? "Le sommier conçu pour ce matelas" : `Aussi associé ${avecArticle(o.matelas.nom).replace(/^le /, "au ").replace(/^la /, "à la ").replace(/^l'/, "à l'")}`}
+            titre={`Sommier ${s.vue.nom}`}
+            etiquette={s.role === "concu" ? "Le sommier conçu pour ce matelas" : "Aussi associé à ce matelas"}
             description={[
               SOMMIERS_INFO[s.vue.ref]?.texte ?? (s.confort && `Confort ${s.confort}`),
-              s.hauteurCm && `${cm(s.hauteurCm)}`,
+              s.hauteurCm && `${cm(s.hauteurCm)} de haut`,
               vueFormat(s).dimension && dimensionLisible(vueFormat(s).dimension!),
             ]
               .filter(Boolean)
               .join(" · ")}
             coche={compo.sommierRef === s.vue.ref}
             onToggle={() =>
-              maj(compo.sommierRef === s.vue.ref ? { sommierRef: null, piedsRef: null } : { sommierRef: s.vue.ref, sommierFormat: format, gardeSommier: false })
+              maj(compo.sommierRef === s.vue.ref ? { sommierRef: null, piedsRef: null } : { sommierRef: s.vue.ref, sommierFormat: format })
             }
           />
         ))}
-        <p className="text-xs text-graphite">Garantie portée à 10 ans avec un sommier Epeda.</p>
       </div>
-      {!sommier &&
-        (compo.gardeSommier ? (
-          <BulleAnne>
-            C&apos;est possible, je vous dois la franchise : un sommier fatigué use un matelas neuf, et si l&apos;usure vient du
-            sommier, Epeda peut refuser la garantie. Avec un sommier Epeda, elle passe à 10 ans.
-          </BulleAnne>
-        ) : (
-          <Lien onClick={() => maj({ gardeSommier: true, sommierRef: null, piedsRef: null })}>Je garde mon sommier</Lien>
-        ))}
+      {!sommier && (
+        <button
+          onClick={() => maj({ sommierRef: conseille.vue.ref, sommierFormat: format })}
+          className="min-h-12 w-full rounded-full border border-navy bg-white px-6 text-[15px] font-medium text-navy"
+        >
+          Ajouter le sommier {conseille.vue.nom} à mon lit
+        </button>
+      )}
+      <p className="text-xs text-graphite">Garantie portée à 10 ans avec un sommier Epeda.</p>
+      {!sommier && <Lien onClick={() => maj({ gardeSommier: true, sommierRef: null, piedsRef: null })}>Finalement, je garde mon sommier</Lien>}
+    </div>
+  );
+}
 
-      {sommier && (
-        <section className="adl-entree flex flex-col gap-3 border-t border-linen pt-4">
-          <p className="font-serif text-[28px] leading-none text-navy">Ses pieds</p>
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Hauteur des pieds">
-            {hauteurs.map((h) => (
-              <button
-                key={h}
-                role="radio"
-                aria-checked={compo.hauteurPieds === h}
-                onClick={() => maj({ hauteurPieds: h, piedsRef: null })}
-                className={cn(
-                  "min-h-11 rounded-full border px-5 text-sm",
-                  compo.hauteurPieds === h ? "border-navy bg-navy text-ivory" : "border-linen bg-white text-navy"
-                )}
-              >
-                {h} cm
-              </button>
+function EtapePieds({ compo, o, maj }: PropsEtape) {
+  const sommier = sommierChoisi(compo, o);
+  const hauteurs = HAUTEURS_PIEDS.filter((h) => o.pieds.some((p) => p.hauteur === h));
+  const choisi = o.pieds.find((p) => p.vue.ref === compo.piedsRef);
+  if (!sommier) return <BulleAnne>Les pieds se fixent sous le sommier : sans sommier Epeda, on passe à la tête de lit.</BulleAnne>;
+  return (
+    <div className="flex flex-col gap-4">
+      <BulleAnne>D&apos;abord la hauteur : plus le lit est haut, plus il est facile de s&apos;y asseoir et de se lever.</BulleAnne>
+      <Choix valeurs={hauteurs} valeur={compo.hauteurPieds} libelle={(h) => `${h} cm`} onChoisir={(h) => maj({ hauteurPieds: h, piedsRef: null })} aria="Hauteur des pieds" />
+      {compo.hauteurPieds && (
+        <div className="adl-entree flex flex-col gap-2">
+          {o.pieds
+            .filter((p) => p.hauteur === compo.hauteurPieds)
+            .map((p) => (
+              <CarteOption
+                key={p.vue.ref}
+                vue={{ ...p.vue, photo: p.vue.photo }}
+                titre={`Pieds ${sansPieds(p.vue.nom)}`}
+                description={sommier.deux ? "2 jeux de 4 pieds (un par sommier)" : "Jeu de 4 pieds"}
+                prixEpeda
+                pastille={TEINTES_PIEDS[p.teinte] ?? "#8E8C88"}
+                coche={compo.piedsRef === p.vue.ref}
+                onToggle={() => maj({ piedsRef: compo.piedsRef === p.vue.ref ? null : p.vue.ref })}
+              />
             ))}
-          </div>
-          {compo.hauteurPieds && (
-            <div className="flex flex-col gap-2">
-              {o.pieds
-                .filter((p) => p.hauteur === compo.hauteurPieds)
-                .map((p) => (
-                  <CarteOption
-                    key={p.vue.ref}
-                    vue={{ ...p.vue, nom: p.vue.nom.replace(/^Pieds /, "").replace(/ \(jeu de 4\)$/, "") }}
-                    description={sommier.deux ? "2 jeux de 4 pieds" : "Jeu de 4 pieds"}
-                    prixEpeda
-                    pastille={TEINTES_PIEDS[p.teinte] ?? "#8E8C88"}
-                    coche={compo.piedsRef === p.vue.ref}
-                    onToggle={() => maj({ piedsRef: compo.piedsRef === p.vue.ref ? null : p.vue.ref })}
-                  />
-                ))}
-            </div>
-          )}
-          <p className="text-xs text-graphite">Un sol en chêne clair appelle souvent des pieds en bois clair.</p>
-        </section>
+        </div>
+      )}
+      {choisi && (
+        <BulleAnne key={choisi.vue.ref}>
+          C&apos;est noté : des pieds {sansPieds(choisi.vue.nom).replace(/\s*\d+(\.\d+)?\s*cm/, "").toLowerCase()} de {choisi.hauteur} cm.
+        </BulleAnne>
       )}
     </div>
   );
 }
 
-const TEINTES_PIEDS: Record<string, string> = {
-  Wenge: "#3B2A20",
-  "Vernis Clair": "#D9B98C",
-  "Vernis Fonce": "#7A5235",
-  Bleu: "#2E4A7A",
-  Noir: "#1E1E1E",
-  Metalnoir: "#1E1E1E",
-  "Gris Metal": "#8E8C88",
-  "Acier Chrome": "#C9CCCF",
-  Metalmiroir: "#C9CCCF",
-  "Acier Brosse": "#B5B8BA",
-};
-
-function EtapeColoris({ compo, o, maj }: { compo: Compo; o: OptionsProjet; maj: (c: Partial<Compo>) => void }) {
+function EtapeTete({ compo, o, maj }: PropsEtape) {
+  const tete = teteChoisie(compo, o);
+  const debordPossible = !!o.tetes.find((t) => t.vue.ref === compo.teteRef)?.vueDebord;
+  const complet = !!(tete && compo.sommierRef);
+  const valeurLivraison = prixLivraison(3);
   return (
     <div className="flex flex-col gap-4">
-      <BulleAnne>
-        Choisissez le coloris de votre ensemble : il habille {compo.sommierRef ? "le sommier et la tête de lit" : "la tête de lit"}.
-      </BulleAnne>
-      <div className="grid grid-cols-6 gap-3 sm:grid-cols-8" role="radiogroup" aria-label="Coloris">
-        {o.coloris.map((c) => (
-          <button
-            key={c}
-            role="radio"
-            aria-checked={compo.coloris === c}
-            aria-label={nomTissu(c)}
-            onClick={() => maj({ coloris: c, teteRef: null })}
-            className={cn(
-              "flex size-11 items-center justify-center justify-self-center rounded-full",
-              compo.coloris === c ? "ring-2 ring-navy ring-offset-2 ring-offset-ivory" : "ring-1 ring-linen"
-            )}
-            style={{ background: TISSUS[c]?.teinte ?? "#CCC" }}
+      <BulleAnne>Une tête de lit finit la chambre. Elle repose au sol ou se fixe au mur.</BulleAnne>
+      <div className="flex flex-col gap-2">
+        {o.tetes.map((t) => (
+          <CarteOption
+            key={t.vue.ref}
+            vue={compo.teteRef === t.vue.ref && tete ? tete.vue : t.vue}
+            titre={`Tête de lit ${t.vue.nom}`}
+            description={[t.hauteurCm && `${t.hauteurCm} cm de haut`, t.vue.epaisseurCm && `${cm(t.vue.epaisseurCm)} d'épaisseur`].filter(Boolean).join(" · ")}
+            coche={compo.teteRef === t.vue.ref}
+            onToggle={() => maj(compo.teteRef === t.vue.ref ? { teteRef: null, teteDebord: false } : { teteRef: t.vue.ref, teteDebord: false, pasDeTete: false })}
           />
         ))}
       </div>
-      {compo.coloris && <p className="adl-entree text-center font-serif text-[32px] leading-none text-navy">{nomTissu(compo.coloris)}</p>}
-      <p className="text-xs text-graphite">Teintes indicatives : les vignettes faites sur les nuanciers arrivent.</p>
-    </div>
-  );
-}
-
-function EtapeTete({ compo, o, maj, allerA }: { compo: Compo; o: OptionsProjet; maj: (c: Partial<Compo>) => void; allerA: (e: number) => void }) {
-  const dispo = compo.coloris ? o.tetes.filter((t) => t.coloris.includes(compo.coloris!)) : [];
-  return (
-    <div className="flex flex-col gap-4">
-      <BulleAnne>Souhaitez-vous compléter votre ensemble et lui apporter plus de prestance avec une tête de lit ?</BulleAnne>
-      {!compo.coloris ? (
-        <Lien onClick={() => allerA(3)}>Choisir d&apos;abord le coloris</Lien>
-      ) : (
-        <>
-          <p className="text-sm text-graphite">
-            {dispo.length} modèle{dispo.length > 1 ? "s" : ""} existe{dispo.length > 1 ? "nt" : ""} en {nomTissu(compo.coloris)}.
-          </p>
-          <div className="flex flex-col gap-2">
-            {dispo.map((t) => (
-              <CarteOption
-                key={t.vue.ref}
-                vue={t.vue}
-                description={[t.vue.epaisseurCm && `${cm(t.vue.epaisseurCm)} d'épaisseur`, "120 cm de haut"].filter(Boolean).join(" · ")}
-                coche={compo.teteRef === t.vue.ref}
-                onToggle={() => maj({ teteRef: compo.teteRef === t.vue.ref ? null : t.vue.ref, pasDeTete: false })}
-              />
+      {tete && (
+        <div className="adl-entree flex flex-col gap-3">
+          <BulleAnne key={tete.vue.ref}>C&apos;est noté : la tête de lit {tete.vue.nom}.</BulleAnne>
+          <p className="text-sm text-navy">Sa largeur</p>
+          <div className="grid gap-2" role="radiogroup" aria-label="Largeur de la tête de lit">
+            {[
+              { v: false, l: "À fleur du lit" },
+              ...(debordPossible ? [{ v: true, l: "Avec un débord d'environ 10 cm de chaque côté" }] : []),
+            ].map((x) => (
+              <button
+                key={x.l}
+                role="radio"
+                aria-checked={!!compo.teteDebord === x.v}
+                onClick={() => maj({ teteDebord: x.v })}
+                className={cn(
+                  "min-h-11 rounded-2xl border px-4 text-left text-sm",
+                  !!compo.teteDebord === x.v ? "border-navy bg-navy text-ivory" : "border-linen bg-white text-navy"
+                )}
+              >
+                {x.l}
+              </button>
             ))}
           </div>
-        </>
-      )}
-      {compo.teteRef && compo.sommierRef && (
-        <div className="adl-entree flex flex-col gap-3">
-          <BulleAnne>
-            Votre lit est complet : on le monte jusque dans votre chambre, on l&apos;installe, et on repart avec l&apos;ancien. C&apos;est offert.
-          </BulleAnne>
-          <CarteCadeau titre="Livraison dans votre chambre, installation et reprise de l'ancien lit" valeur={prixLivraison(3)} offert="Offerte" />
         </div>
       )}
-      {!compo.teteRef && !compo.pasDeTete && <Lien onClick={() => maj({ pasDeTete: true, teteRef: null })}>Pas de tête de lit</Lien>}
-      {compo.pasDeTete && !compo.teteRef && <p className="text-sm text-graphite">Pas de tête de lit : c&apos;est noté.</p>}
+      {complet && (
+        <div className="adl-entree flex flex-col gap-3">
+          <BulleAnne>Votre lit est complet : on le monte jusque dans votre chambre, on l&apos;installe, et on repart avec l&apos;ancien. C&apos;est offert.</BulleAnne>
+          <div className="relative ml-12 flex items-center gap-3 rounded-[20px] border border-linen bg-white p-4">
+            <svg aria-hidden className="pointer-events-none absolute inset-0 size-full overflow-visible">
+              <rect className="adl-tour" x="0.75" y="0.75" width="calc(100% - 1.5px)" height="calc(100% - 1.5px)" rx="20" fill="none" stroke="#A68234" strokeWidth="1.5" pathLength={1} />
+            </svg>
+            <Gift aria-hidden className="size-5 shrink-0 text-gold-deep" />
+            <p className="flex-1 text-[15px] text-navy">Livraison dans votre chambre</p>
+            <span className="relative inline-grid text-sm text-navy">
+              <span className="adl-prix-sort col-start-1 row-start-1 text-graphite">{euros(valeurLivraison)}</span>
+              <b className="adl-prix-entre col-start-1 row-start-1 font-medium">Offerte</b>
+            </span>
+          </div>
+        </div>
+      )}
+      {!tete && !compo.pasDeTete && <Lien onClick={() => maj({ pasDeTete: true, teteRef: null })}>Pas de tête de lit</Lien>}
+      {compo.pasDeTete && !tete && <p className="text-sm text-graphite">Pas de tête de lit : c&apos;est noté.</p>}
     </div>
   );
 }
 
-// Une carte de cadeau, comme celle du protège-matelas : le nom, sa valeur, « offert ».
-function CarteCadeau({ titre, valeur, offert }: { titre: string; valeur: number; offert: string }) {
+function Pastilles({ liste, valeur, onChoisir, aria }: { liste: string[]; valeur?: string | null; onChoisir: (c: string) => void; aria: string }) {
   return (
-    <div className="ml-12 flex items-center gap-3 rounded-[20px] border border-gold bg-white p-4">
-      <Gift aria-hidden className="size-5 shrink-0 text-gold-deep" />
-      <div className="flex-1">
-        <p className="text-[15px] text-navy">{titre}</p>
-        <p className="text-xs text-graphite">
-          {euros(valeur)} → <b className="font-medium text-navy">{offert}</b>
-        </p>
-      </div>
+    <div className="grid grid-cols-6 gap-3 sm:grid-cols-8" role="radiogroup" aria-label={aria}>
+      {liste.map((c) => (
+        <button
+          key={c}
+          role="radio"
+          aria-checked={valeur === c}
+          aria-label={nomTissu(c)}
+          onClick={() => onChoisir(c)}
+          className={cn(
+            "size-11 justify-self-center rounded-full",
+            valeur === c ? "ring-2 ring-navy ring-offset-2 ring-offset-ivory" : "ring-1 ring-linen"
+          )}
+          style={{ background: teinte(c) ?? "#CCC" }}
+        />
+      ))}
     </div>
   );
 }
 
-function EtapeProtection({ compo, o, maj }: { compo: Compo; o: OptionsProjet; maj: (c: Partial<Compo>) => void }) {
-  const p = o.protection;
-  if (!p) return null;
-  const offert = !!compo.sommierRef;
+function reactionColoris(c: string) {
+  if (c === "Terracotta") return "Le Terracotta : votre chambre va gagner quelques degrés, au moins à l'œil.";
+  return `C'est noté : ${nomTissu(c).toLowerCase()}.`;
+}
+
+function EtapeColoris({ compo, o, maj }: PropsEtape) {
+  const sommier = sommierChoisi(compo, o);
+  const tete = teteChoisie(compo, o);
+  const ensemble = colorisEnsemble(compo, o);
+  const [separe, setSepare] = useState(!!compo.colorisTete);
+  const photo = photoComposition(sommier?.vue.ref, !!tete, compo.coloris);
+  if (!sommier && !tete) return <BulleAnne>Votre matelas n&apos;a pas de coloris à choisir : votre lit est prêt.</BulleAnne>;
+  const quoi = sommier && tete ? "le sommier et la tête de lit" : sommier ? "le sommier" : "la tête de lit";
   return (
     <div className="flex flex-col gap-4">
-      <BulleAnne>
-        {offert
-          ? "Votre protège-matelas absorbant est offert avec votre sommier. Il arrive avant votre lit."
-          : "Un protège-matelas absorbant garde votre matelas comme au premier jour : une tache peut faire refuser la garantie."}
-      </BulleAnne>
-      <div className="flex items-center gap-3 rounded-[20px] border border-linen bg-white p-4">
-        <div className="flex-1">
-          <p className="text-[15px] font-medium text-navy">{p.nom}</p>
-          <p className="text-xs text-graphite">Molleton 100 % coton · {p.dimension && dimensionLisible(p.dimension)}</p>
-          {offert ? (
-            <>
-              <p className="mt-1 text-sm text-navy">Offert avec votre sommier</p>
-              <p className="text-xs text-graphite">Offert · au lieu de {euros(p.prix ?? 0)}, envoyé avant votre lit</p>
-            </>
-          ) : (
-            <p className="mt-1 text-sm text-navy">{euros(p.prix ?? 0)}</p>
-          )}
-        </div>
-        {!offert && (
-          <button
-            onClick={() => maj({ protection: !compo.protection })}
-            aria-pressed={!!compo.protection}
-            className={cn(
-              "min-h-11 shrink-0 rounded-full px-4 text-sm",
-              compo.protection ? "bg-navy text-ivory" : "border border-linen bg-white text-navy"
+      <BulleAnne>Dernière touche : le coloris. Il habille {quoi}{sommier && tete ? ", assortis" : ""}.</BulleAnne>
+      {photo && (
+        <figure className="m-0 flex flex-col gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img key={photo.src} src={photo.src} alt={photo.legende} className="adl-fondu-court w-full rounded-[20px] bg-white object-contain" style={{ animationDuration: "600ms" }} />
+          <figcaption className="flex items-center gap-2 text-xs text-graphite">
+            {!photo.exacte && compo.coloris && (
+              <span className="size-4 shrink-0 rounded-full ring-1 ring-linen" style={{ background: teinte(compo.coloris) ?? "#CCC" }} aria-hidden />
             )}
+            {photo.exacte ? photo.legende : `Photo en ${photo.legende.split(", en ").pop()} · votre tissu : ${compo.coloris ? nomTissu(compo.coloris).toLowerCase() : "à choisir"}`}
+          </figcaption>
+        </figure>
+      )}
+      <Pastilles liste={ensemble} valeur={compo.coloris} onChoisir={(c) => maj({ coloris: c })} aria={sommier && tete ? "Coloris de l'ensemble" : "Coloris"} />
+      {compo.coloris && <p key={compo.coloris} className="adl-entree text-center font-serif text-[32px] leading-none text-navy">{nomTissu(compo.coloris)}</p>}
+      {compo.coloris && <BulleAnne key={`r${compo.coloris}`}>{reactionColoris(compo.coloris)}</BulleAnne>}
+      {sommier && tete && !separe && <Lien onClick={() => setSepare(true)}>Choisir un coloris différent pour la tête de lit</Lien>}
+      {sommier && tete && separe && (
+        <div className="adl-entree flex flex-col gap-2">
+          <p className="text-sm text-navy">Coloris de la tête de lit</p>
+          <Pastilles liste={tete.coloris} valeur={colorisDeLaTete(compo)} onChoisir={(c) => maj({ colorisTete: c === compo.coloris ? null : c })} aria="Coloris de la tête de lit" />
+          {compo.colorisTete && <p className="text-sm text-graphite">Tête de lit en {nomTissu(compo.colorisTete).toLowerCase()}.</p>}
+          <Lien
+            onClick={() => {
+              setSepare(false);
+              maj({ colorisTete: null });
+            }}
           >
-            {compo.protection ? "Ajouté" : "Ajouter"}
-          </button>
-        )}
+            Revenir à l&apos;ensemble assorti
+          </Lien>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// « Votre lit prend forme » : le dessin, les cinq segments dans l'ordre, le total qui compte.
+function MonLitQuiSeConstruit({
+  compo,
+  options,
+  etat,
+  retrait,
+  compact,
+  onOuvrir,
+}: {
+  compo: Compo;
+  options: OptionsProjet;
+  etat: EtatMonLit;
+  retrait?: string | null;
+  compact: boolean;
+  onOuvrir: () => void;
+}) {
+  const couches = couchesRemplies(compo);
+  const n = Object.values(couches).filter(Boolean).length;
+  const total = useCompte(totalMonLit(etat));
+  const conseille = totalConseilleMonLit(etat);
+  const sommier = sommierChoisi(compo, options);
+  const dessin = (
+    <DessinLit
+      couches={{ sommier: !!sommier, pieds: couches.Pieds, tete: !!compo.teteRef, deux: sommier?.deux }}
+      teinte={teinte(compo.coloris)}
+      teinteTete={teinte(colorisDeLaTete(compo))}
+      className={compact ? "h-10 w-[72px] shrink-0" : "w-full"}
+    />
+  );
+  const [profilOuvert, setProfilOuvert] = useState(false);
+  const derniere = [...COUCHES].reverse().find((c) => c !== "Protection" && couches[c]) ?? "Matelas";
+  // Le cadeau du protège-matelas monte dans la barre quand le sommier entre dans le lit.
+  const cadeau = sommier ? (
+    <p key={sommier.vue.ref} className="adl-cadeau flex items-center gap-1.5 px-1 text-xs text-navy">
+      <Gift aria-hidden className="size-3.5 text-gold-deep" /> Protège-matelas · offert
+    </p>
+  ) : null;
+  if (compact)
+    return (
+      <div className="flex flex-col gap-2">
+        <button onClick={onOuvrir} className="flex items-center gap-3 text-left" aria-label="Ouvrir Mon lit">
+          {dessin}
+          <span className="min-w-0 flex-1">
+            <span className="block text-[11px] font-medium tracking-[0.16em] text-gold-deep">VOTRE LIT PREND FORME</span>
+            <span className="block text-sm text-navy">
+              {derniere} · {n} sur 5
+            </span>
+          </span>
+          <span className="text-right text-[15px] font-medium text-navy">{euros(total)}</span>
+        </button>
+        {cadeau}
       </div>
+    );
+  return (
+    <div className="flex flex-col gap-3 rounded-[20px] border border-linen bg-white p-4">
+      <p className="text-[11px] font-medium tracking-[0.16em] text-gold-deep">VOTRE LIT PREND FORME</p>
+      {dessin}
+      <div className="grid grid-cols-5 gap-1.5">
+        {COUCHES.map((c) => (
+          <div key={c} className="flex flex-col gap-1">
+            <span className={cn("h-[3px] rounded-sm transition-colors duration-500", couches[c] ? "bg-gold" : "bg-linen")} />
+            <span className="text-[11px] text-graphite">{c}</span>
+          </div>
+        ))}
+      </div>
+      <Cadeaux compo={compo} options={options} retrait={retrait} />
+      <div className="border-t border-linen pt-3">
+        <PrixAnne prix={total} prixConseille={conseille} taille="ligne" />
+      </div>
+      <button onClick={() => setProfilOuvert((x) => !x)} aria-expanded={profilOuvert} className="min-h-11 text-left text-sm text-graphite">
+        Votre profil {profilOuvert ? "▴" : "▾"}
+      </button>
+      {profilOuvert && (
+        <p className="-mt-2 text-xs text-graphite">
+          {[etat.profil.dormeurs, etat.profil.position, etat.profil.confort, dimensionLisible(compo.dimension)].filter(Boolean).join(" · ")}
+        </p>
+      )}
+      <button onClick={onOuvrir} className="min-h-11 rounded-full border border-navy text-sm text-navy">
+        Enregistrer mon lit
+      </button>
     </div>
   );
 }
@@ -401,96 +619,113 @@ export function ModeProjet({
 }) {
   const etape = Math.min(Math.max(compo.etape, 2), 5);
   const allerA = (e: number) => onMaj({ etape: e });
-  const total = totalMonLit(etat);
-  const conseille = totalConseilleMonLit(etat);
-  const couches = couchesRemplies(compo);
-  const n = Object.values(couches).filter(Boolean).length;
-  const suivante = etape < 5 ? ETAPES[etape] : null;
-  const faites = useMemo(
-    () => ({ 1: true, 2: !!compo.sommierRef || !!compo.gardeSommier, 3: !!compo.coloris, 4: !!compo.teteRef || !!compo.pasDeTete, 5: false }),
-    [compo]
-  ) as Record<number, boolean>;
+  const sommier = !!compo.sommierRef;
+  const faites: Record<number, boolean> = {
+    1: true,
+    2: sommier,
+    3: !!compo.piedsRef,
+    4: !!compo.teteRef || !!compo.pasDeTete,
+    5: !!compo.coloris,
+  };
+  // Sans sommier, on saute les pieds.
+  const suivante = (e: number) => (e === 2 && !sommier ? 4 : e + 1);
+  const prochaine = etape < 5 ? suivante(etape) : null;
+  const question = compo.gardeSommier === undefined;
+
+  const entete = (
+    <div className="flex justify-end">
+      <button onClick={onQuestion} className="min-h-11 rounded-full border border-linen bg-white px-4 text-sm text-navy">
+        Une question ?
+      </button>
+    </div>
+  );
+
+  // Il garde son sommier : on se concentre sur le matelas (décision d'Alex, 19/12/2026, 18 h 36).
+  if (question || compo.gardeSommier)
+    return (
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-5 pb-10 pt-5 md:px-8">
+          {entete}
+          <h2 className="font-serif text-[36px] leading-none text-navy">
+            Votre lit <i>prend forme</i>
+          </h2>
+          <BulleAnne>Composez votre lit complet : je vous offre le protège-matelas, et la livraison jusque dans votre chambre.</BulleAnne>
+          <BulleAnne>Vous gardez votre sommier actuel ?</BulleAnne>
+          {question ? (
+            <div className="ml-12 flex flex-wrap gap-2">
+              <button onClick={() => onMaj({ gardeSommier: false, etape: 2 })} className="min-h-11 rounded-full border border-linen bg-white px-5 text-sm text-navy">
+                Non, je le change
+              </button>
+              <button onClick={() => onMaj({ gardeSommier: true })} className="min-h-11 rounded-full border border-linen bg-white px-5 text-sm text-navy">
+                Oui, je le garde
+              </button>
+            </div>
+          ) : (
+            <>
+              <p className="ml-12 self-start rounded-[20px] rounded-tr-md bg-navy px-4 py-2 text-[15px] text-ivory">Oui, je le garde</p>
+              <BulleAnne>
+                C&apos;est noté : on se concentre sur votre matelas. Une franchise : un sommier fatigué use un matelas neuf. Avec un sommier Epeda, la
+                garantie passe de 7 à 10 ans.
+              </BulleAnne>
+              <button onClick={onCommander} className="min-h-12 w-full rounded-full bg-navy px-6 text-[15px] font-medium text-ivory">
+                Continuer avec {avecArticle(options.matelas.nom)}
+              </button>
+              <Lien onClick={() => onMaj({ gardeSommier: false, etape: 2 })}>Finalement, je regarde les sommiers</Lien>
+            </>
+          )}
+        </div>
+      </div>
+    );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-5 pb-6 pt-5 md:px-8">
-          <div className="flex justify-end">
-            <button onClick={onQuestion} className="min-h-11 rounded-full border border-linen bg-white px-4 text-sm text-navy">
-              Une question ?
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex-1 overflow-y-auto">
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-5 pb-6 pt-5 md:px-8">
+            {entete}
+            <Progression etape={etape} faites={faites} allerA={allerA} />
+            <div>
+              <h2 className="font-serif text-[32px] leading-tight text-navy">
+                Votre lit prend forme · <i>{ETAPES[etape - 1].toLowerCase()}</i>
+              </h2>
+              <p className="mt-2 text-sm text-graphite">
+                {dimensionLisible(compo.dimension)} ·{" "}
+                <button onClick={onChangerTaille} className="text-gold-deep underline underline-offset-4">
+                  changer la taille
+                </button>
+              </p>
+            </div>
+            <div key={etape} className="adl-entree">
+              {etape === 2 && <EtapeSommier compo={compo} o={options} maj={onMaj} aimeMoelleux={aimeMoelleux} accesDifficile={accesDifficile} />}
+              {etape === 3 && <EtapePieds compo={compo} o={options} maj={onMaj} />}
+              {etape === 4 && <EtapeTete compo={compo} o={options} maj={onMaj} />}
+              {etape === 5 && <EtapeColoris compo={compo} o={options} maj={onMaj} />}
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile : barre du bas (petit dessin, segment, total) ; un toucher ouvre « Mon lit » */}
+        <div className="border-t border-linen bg-white">
+          <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-5 py-3 md:px-8">
+            <div className="md:hidden">
+              <MonLitQuiSeConstruit compo={compo} options={options} etat={etat} retrait={retrait} compact onOuvrir={onOuvrirMonLit} />
+            </div>
+            <button
+              onClick={() => (prochaine ? allerA(prochaine) : onCommander())}
+              className="min-h-12 w-full rounded-full bg-navy px-6 text-[15px] font-medium text-ivory"
+            >
+              {prochaine ? `Étape suivante : ${ETAPES[prochaine - 1].toLowerCase()}` : "Mon lit est composé"}
+            </button>
+            <button onClick={onOuvrirMonLit} className="min-h-11 text-sm text-gold-deep underline underline-offset-4 md:hidden">
+              Enregistrer mon lit
             </button>
           </div>
-          <div>
-            <h2 className="font-serif text-[36px] leading-none text-navy">
-              Votre lit, <i>à composer</i>
-            </h2>
-            <p className="mt-2 text-sm text-graphite">
-              {dimensionLisible(compo.dimension)} ·{" "}
-              <button onClick={onChangerTaille} className="text-gold-deep underline underline-offset-4">
-                changer la taille
-              </button>
-            </p>
-          </div>
-
-          {/* Les étapes : seule l'étape en cours affiche son nom ; les étapes faites affichent ✓ */}
-          <ol className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0" aria-label="Étapes de votre lit">
-            {ETAPES.map((nom, i) => {
-              const num = i + 1;
-              const enCours = num === etape;
-              return (
-                <li key={nom}>
-                  <button
-                    onClick={() => num > 1 && allerA(num)}
-                    aria-current={enCours ? "step" : undefined}
-                    aria-label={`Étape ${num} : ${nom}${faites[num] ? ", faite" : ""}`}
-                    className={cn(
-                      "flex h-11 min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-3 text-sm",
-                      enCours ? "border-navy bg-navy text-ivory" : faites[num] ? "border-navy bg-white text-navy" : "border-linen bg-white text-graphite"
-                    )}
-                  >
-                    {faites[num] && !enCours ? <Check className="size-4" aria-hidden /> : <span>{num}</span>}
-                    {enCours && <span>{nom}</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
-
-          <div key={etape} className="adl-entree">
-            {etape === 2 && <EtapeSommier compo={compo} o={options} aimeMoelleux={aimeMoelleux} accesDifficile={accesDifficile} maj={onMaj} />}
-            {etape === 3 && <EtapeColoris compo={compo} o={options} maj={onMaj} />}
-            {etape === 4 && <EtapeTete compo={compo} o={options} maj={onMaj} allerA={allerA} />}
-            {etape === 5 && <EtapeProtection compo={compo} o={options} maj={onMaj} />}
-          </div>
         </div>
       </div>
-
-      {/* « Mon lit » collé en bas */}
-      <div className="border-t border-linen bg-white">
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 px-5 py-3 md:px-8">
-          <button onClick={onOuvrirMonLit} className="flex items-end justify-between gap-3 text-left" aria-label="Ouvrir Mon lit">
-            <span>
-              <span className="block text-[11px] font-medium tracking-[0.16em] text-gold-deep">
-                MON LIT · {n} COUCHE{n > 1 ? "S" : ""} SUR 5
-              </span>
-              <span className="mt-1 flex gap-1" aria-hidden>
-                {/* Les couches se remplissent dans l'ordre, de gauche à droite */}
-                {COUCHES.map((c, i) => (
-                  <span key={c} className={cn("h-1 w-8 rounded-full", i < n ? "bg-gold" : "bg-linen")} />
-                ))}
-              </span>
-            </span>
-            <PrixAnne prix={total} prixConseille={conseille} taille="ligne" align="end" />
-          </button>
-          <Cadeaux compo={compo} options={options} retrait={retrait} />
-          <button
-            onClick={() => (suivante ? allerA(etape + 1) : onCommander())}
-            className="min-h-12 w-full rounded-full bg-navy px-6 text-[15px] font-medium text-ivory"
-          >
-            {suivante ? `Étape suivante : ${majuscule(suivante.toLowerCase())}` : "Voir mon lit et commander"}
-          </button>
-        </div>
-      </div>
+      {/* Ordinateur : colonne de droite toujours ouverte */}
+      <aside className="hidden w-[320px] shrink-0 overflow-y-auto border-l border-linen bg-ivory p-5 md:block">
+        <MonLitQuiSeConstruit compo={compo} options={options} etat={etat} retrait={retrait} compact={false} onOuvrir={onOuvrirMonLit} />
+      </aside>
     </div>
   );
 }

@@ -24,6 +24,8 @@ import { ModeProjet } from "@/components/anne/projet/mode-projet";
 import { SelecteurConfort } from "@/components/anne/selecteur-confort";
 import { DernierMot, JeCherche, MONTREZ_MOI, type CleResume } from "@/components/anne/dernier-mot";
 import { AvantPaiement } from "@/components/anne/projet/avant-paiement";
+import { ParcoursLivraison } from "@/components/anne/livraison/parcours-livraison";
+import type { Coordonnees } from "@/lib/coordonnees";
 import { etatProjet, prixInstallation, type Compo, type OptionsProjet } from "@/lib/projet";
 import { prixLivraison } from "@/lib/livraison";
 
@@ -189,8 +191,12 @@ function ChatAnne({
   const [nomLit, setNomLit] = useState(nomInitial ?? "");
   const [confirmer, setConfirmer] = useState(false);
   const [connecte, setConnecte] = useState(false);
+  const [emailConnu, setEmailConnu] = useState<string | undefined>();
   useEffect(() => {
-    emailClient().then((e) => setConnecte(!!e));
+    emailClient().then((e) => {
+      setConnecte(!!e);
+      if (e) setEmailConnu(e);
+    });
   }, []);
 
   // Invitation du conjoint : on suit sa réponse (toutes les 15 s tant qu'il n'a pas répondu).
@@ -253,7 +259,23 @@ function ChatAnne({
       return null;
     }
   });
-  const [vue, setVue] = useState<"chat" | "projet" | "paiement">(() => (compo ? "projet" : "chat"));
+  const [vue, setVue] = useState<"chat" | "projet" | "livraison" | "paiement">(() => (compo ? "projet" : "chat"));
+  // Les coordonnées de livraison, gardées sur cet appareil seulement (rien n'est envoyé avant le paiement).
+  const cleCoord = `adl:coord:${projetId}`;
+  const [coord, setCoord] = useState<{ brouillon?: Partial<Coordonnees>; valide?: Coordonnees } | null>(() => {
+    try {
+      const v = localStorage.getItem(cleCoord);
+      return v ? JSON.parse(v) : null;
+    } catch {
+      return null;
+    }
+  });
+  const majCoord = (c: { brouillon?: Partial<Coordonnees>; valide?: Coordonnees }) => {
+    setCoord(c);
+    try {
+      localStorage.setItem(cleCoord, JSON.stringify(c));
+    } catch {}
+  };
   const [options, setOptions] = useState<OptionsProjet | null>(null);
   const [retrait, setRetrait] = useState<string | null>(null);
   const aimeMoelleux = /moelleux|enveloppant|cocoon/i.test(etatChat?.profil.confort ?? "");
@@ -413,8 +435,26 @@ function ChatAnne({
             onMaj={majCompo}
             onQuestion={() => poserQuestion()}
             onChangerTaille={() => poserQuestion("Je voudrais changer la taille de mon lit.")}
-            onCommander={() => setVue("paiement")}
+            onCommander={() => setVue(coord?.valide ? "paiement" : "livraison")}
             onOuvrirMonLit={() => setPanneauOuvert(true)}
+          />
+        </section>
+      ) : compo && options && etatCompose && vue === "livraison" ? (
+        <section className="flex min-w-0 flex-1 flex-col">
+          <ParcoursLivraison
+            installation={!!(compo.installation || (compo.sommierRef && compo.teteRef))}
+            prerempli={{
+              email: emailConnu,
+              acces: etatChat?.profil.acces,
+              residenceSecondaire: /secondaire/i.test(etatChat?.profil.logement ?? ""),
+            }}
+            initial={coord?.valide ?? coord?.brouillon}
+            onRetour={() => setVue("projet")}
+            onBrouillon={(b) => majCoord({ brouillon: b })}
+            onTermine={(c) => {
+              majCoord({ valide: c });
+              setVue("paiement");
+            }}
           />
         </section>
       ) : compo && options && etatCompose && vue === "paiement" ? (
@@ -424,6 +464,11 @@ function ChatAnne({
             matelas={options.matelas}
             onRetour={() => setVue("projet")}
             garder={carteGarder}
+            coordonnees={coord?.valide}
+            onModifierCoordonnees={() => {
+              majCoord({ brouillon: coord?.valide });
+              setVue("livraison");
+            }}
             conversation={projetId}
             installation={{
               cochee: !!compo.installation,

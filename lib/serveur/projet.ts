@@ -53,6 +53,7 @@ export function optionsProjet(matelasRef: string, dimension: string, aimeMoelleu
         role: i === 0 ? ("concu" as const) : ("aussi" as const),
         confort: confortSommier(p),
         hauteurCm: hauteurSommier(p),
+        coloris: [...new Set(p.coloris)],
       },
     ];
   });
@@ -67,8 +68,15 @@ export function optionsProjet(matelasRef: string, dimension: string, aimeMoelleu
   const collection = produitParRef(refs[0] ?? "")?.collection ?? m.collection;
   const coloris = [...new Set(produitParRef(refs[0] ?? "")?.coloris ?? [])];
   const largeur = dim.match(/^(\d+)x/)?.[1] ?? dim;
+  // La tête de lit à fleur du lit, et avec un débord d'environ 10 cm de chaque côté (largeur + 20) quand elle existe.
+  const plusLarge = String(Number(largeur) + 20);
   const tetes = CATALOGUE.filter((p) => p.categorie === "tete_de_lit" && p.collection === collection && p.prix[largeur] !== undefined).map(
-    (p) => ({ vue: vueProduit(p, dim), coloris: [...new Set(p.coloris)] })
+    (p) => ({
+      vue: vueProduit(p, dim),
+      vueDebord: p.prix[plusLarge] !== undefined ? { ...vueProduit(p, plusLarge), dimension: plusLarge } : undefined,
+      coloris: [...new Set(p.coloris)],
+      hauteurCm: Number(p.description?.match(/hauteur\s*:?\s*(\d+)/i)?.[1]) || null,
+    })
   );
 
   const prot = produitParRef(PROTECTION_OFFERTE);

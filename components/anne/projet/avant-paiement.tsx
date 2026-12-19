@@ -6,11 +6,12 @@
 // 3. le bloc bleu nuit, le seul du parcours ;
 // 4. les deux envois ;
 // 5. le bouton « Passer au paiement ».
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Check, Package, Recycle, Users } from "lucide-react";
+import type { Coordonnees } from "@/lib/coordonnees";
 import { useState } from "react";
 import { dimensionLisible, euros } from "@/lib/vue-produit";
 import { estPiste, totalConseilleMonLit, totalMonLit, totalProduitsMonLit, type EtatMonLit } from "@/lib/mon-lit";
-import { LIBELLE_INSTALLATION } from "@/lib/projet";
+import { LIBELLE_INSTALLATION, REF_LIVRAISON } from "@/lib/projet";
 import { cn } from "@/lib/utils";
 import { BulleAnne } from "@/components/anne/bulles";
 import { PrixAnne } from "@/components/anne/prix-anne";
@@ -24,7 +25,11 @@ export function AvantPaiement({
   garder,
   installation,
   conversation,
+  coordonnees,
+  onModifierCoordonnees,
 }: {
+  coordonnees?: Coordonnees | null;
+  onModifierCoordonnees?: () => void;
   etat: EtatMonLit;
   matelas: VueProduit;
   onRetour: () => void;
@@ -41,7 +46,7 @@ export function AvantPaiement({
     const r = await fetch("/api/paiement", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ etat, conversation }),
+      body: JSON.stringify({ etat, conversation, coordonnees }),
     }).catch(() => null);
     const d = r ? await r.json().catch(() => ({})) : {};
     if (r?.ok && d.url) return void (window.location.href = d.url);
@@ -53,6 +58,7 @@ export function AvantPaiement({
   const conseille = totalConseilleMonLit(etat);
   const produits = totalProduitsMonLit(etat);
   const protection = lignes.find((l) => l.envoi === 1);
+  const installee = lignes.some((l) => l.ref === REF_LIVRAISON);
   const complet = lignes.some((l) => l.categorie === "sommier") && lignes.some((l) => l.categorie === "tete_de_lit");
 
   return (
@@ -61,8 +67,9 @@ export function AvantPaiement({
         <button onClick={onRetour} className="flex min-h-11 items-center gap-2 self-start text-sm text-gold-deep">
           <ArrowLeft className="size-4" aria-hidden /> Modifier mon lit
         </button>
+        <BulleAnne>Parfait. Voici votre récapitulatif.</BulleAnne>
         <h2 className="font-serif text-[36px] leading-none text-navy">
-          Votre lit, <i>complet</i>
+          Votre lit, <i>{complet ? "complet" : "prêt"}</i>
         </h2>
 
         {conseille && conseille > produits && (
@@ -133,21 +140,66 @@ export function AvantPaiement({
 
         <Reassurance p={matelas} />
 
-        {protection && (
-          <>
-            <BulleAnne>Votre protège-matelas arrive d&apos;abord, votre lit ensuite. Je vous préviens à chaque étape.</BulleAnne>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-2xl border border-linen bg-white p-3">
-                <p className="text-[10px] font-medium tracking-[0.16em] text-gold-deep">ENVOI 1</p>
-                <p className="text-sm text-navy">Protège-matelas</p>
-              </div>
-              <div className="rounded-2xl border border-linen bg-white p-3">
-                <p className="text-[10px] font-medium tracking-[0.16em] text-gold-deep">ENVOI 2</p>
-                <p className="text-sm text-navy">Votre lit</p>
-              </div>
-            </div>
-          </>
+        {/* La livraison en trois lignes, chacune avec son icône */}
+        <ul className="m-0 flex list-none flex-col gap-3 rounded-[20px] border border-linen bg-white p-4">
+          {protection && (
+            <li className="flex items-start gap-3 text-sm text-graphite">
+              <Package className="size-5 shrink-0 text-navy" strokeWidth={1.5} aria-hidden />
+              Votre protège-matelas part par la poste : il arrive en premier.
+            </li>
+          )}
+          {installee ? (
+            <>
+              <li className="flex items-start gap-3 text-sm text-graphite">
+                <Users className="size-5 shrink-0 text-navy" strokeWidth={1.5} aria-hidden />
+                Votre lit est livré et installé dans votre chambre par deux personnes.
+              </li>
+              <li className="flex items-start gap-3 text-sm text-graphite">
+                <Recycle className="size-5 shrink-0 text-navy" strokeWidth={1.5} aria-hidden />
+                Elles repartent avec votre ancien lit.
+              </li>
+            </>
+          ) : (
+            <li className="flex items-start gap-3 text-sm text-graphite">
+              <Users className="size-5 shrink-0 text-navy" strokeWidth={1.5} aria-hidden />
+              Votre lit est livré au pied de l&apos;immeuble.
+            </li>
+          )}
+        </ul>
+
+        {coordonnees && (
+          <div className="flex items-start justify-between gap-3 rounded-[20px] border border-linen bg-white p-4 text-sm text-graphite">
+            <p>
+              <span className="block text-navy">
+                {coordonnees.prenom} {coordonnees.nom}
+              </span>
+              {coordonnees.adresse}, {coordonnees.codePostal} {coordonnees.ville}
+            </p>
+            {onModifierCoordonnees && (
+              <button onClick={onModifierCoordonnees} className="min-h-11 shrink-0 text-gold-deep underline underline-offset-4">
+                Modifier
+              </button>
+            )}
+          </div>
         )}
+
+        <ol className="m-0 flex list-none flex-col gap-2 p-0">
+          {[
+            "Je confirme votre commande et votre date de livraison",
+            "Vous suivez votre lit dans votre espace client",
+            "Après la livraison, je reste là pour les 100 nuits et le SAV",
+          ].map((t, k) => (
+            <li key={t} className="flex items-start gap-3 text-sm text-navy">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full border border-gold text-xs text-gold-deep">{k + 1}</span>
+              {t}
+            </li>
+          ))}
+        </ol>
+
+        <div className="flex flex-col gap-3">
+          {garder}
+          <PartageConjoint etat={etat} emailParDefaut={coordonnees?.email} />
+        </div>
 
         <p className="rounded-2xl border border-navy px-4 py-2 text-center text-sm text-navy" role="note">
           Paiement de démonstration : aucun débit
@@ -161,11 +213,61 @@ export function AvantPaiement({
         </button>
         {paiement === "indisponible" && (
           <div className="adl-entree flex flex-col gap-3">
-            <BulleAnne>{message} En attendant, je vous garde votre lit : vous le retrouverez tel quel.</BulleAnne>
-            {garder}
+            <BulleAnne>{message} En attendant, gardez votre lit ci-dessus : vous le retrouverez tel quel.</BulleAnne>
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+// « Le partager avec mon conjoint » : deux adresses, un lien en lecture seule envoyé au conjoint seulement.
+function PartageConjoint({ etat, emailParDefaut }: { etat: EtatMonLit; emailParDefaut?: string }) {
+  const [ouvert, setOuvert] = useState(false);
+  const [vous, setVous] = useState(emailParDefaut ?? "");
+  const [conjoint, setConjoint] = useState("");
+  const [statut, setStatut] = useState<"repos" | "envoi" | "envoye" | "erreur">("repos");
+  const [msg, setMsg] = useState("");
+  const envoyer = async () => {
+    setStatut("envoi");
+    const r = await fetch("/api/recap/partager", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ etat, vous, conjoint }),
+    }).catch(() => null);
+    const d = r ? await r.json().catch(() => ({})) : {};
+    if (r?.ok) return setStatut("envoye");
+    setMsg(d.erreur ?? "L'envoi a échoué. Réessayez dans un instant.");
+    setStatut("erreur");
+  };
+  if (!ouvert)
+    return (
+      <button onClick={() => setOuvert(true)} className="min-h-12 w-full rounded-full border border-navy bg-white px-6 text-[15px] text-navy">
+        Le partager avec mon conjoint
+      </button>
+    );
+  if (statut === "envoye")
+    return (
+      <p className="flex items-center gap-2 rounded-[20px] border border-linen bg-white p-4 text-sm text-navy">
+        <Check className="size-4 text-gold-deep" aria-hidden /> C&apos;est envoyé. Son adresse n&apos;a servi qu&apos;à cet envoi.
+      </p>
+    );
+  const champ = "h-[46px] w-full rounded-xl border border-linen bg-white px-3 text-[15px] text-navy outline-none focus:border-navy";
+  return (
+    <div className="flex flex-col gap-3 rounded-[20px] border border-linen bg-white p-4">
+      <label className="flex flex-col gap-1.5 text-[13px] font-medium text-navy">
+        Votre e-mail
+        <input type="email" autoComplete="email" value={vous} onChange={(e) => setVous(e.target.value)} className={champ} />
+      </label>
+      <label className="flex flex-col gap-1.5 text-[13px] font-medium text-navy">
+        L&apos;e-mail de votre conjoint
+        <input type="email" autoComplete="off" value={conjoint} onChange={(e) => setConjoint(e.target.value)} className={champ} />
+      </label>
+      <p className="text-xs text-graphite">Je lui envoie un lien vers votre lit, en lecture seule. Son adresse ne sert qu&apos;à cet envoi.</p>
+      {statut === "erreur" && <p className="text-xs text-graphite">{msg}</p>}
+      <button onClick={envoyer} disabled={statut === "envoi"} className="min-h-12 rounded-full bg-navy px-6 text-[15px] text-ivory disabled:opacity-60">
+        {statut === "envoi" ? "Un instant…" : "Envoyer le lien"}
+      </button>
     </div>
   );
 }
