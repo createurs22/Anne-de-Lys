@@ -8,11 +8,12 @@ export const metadata: Metadata = {
 };
 
 async function ChatAvecMessage({ searchParams }: { searchParams: PageProps<"/chat">["searchParams"] }) {
-  const { q, projet, presentation } = await searchParams;
+  const { q, projet, c, presentation } = await searchParams;
   return (
     <AnneChat
       premierMessage={typeof q === "string" ? q : undefined}
       projetId={typeof projet === "string" ? projet : undefined}
+      conversationId={typeof c === "string" ? c : undefined}
       presentation={presentation === "revelation" ? "revelation" : "deballe"}
     />
   );

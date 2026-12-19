@@ -6,7 +6,7 @@ import { ArrowUp, BedDouble } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EtatMonLit } from "@/lib/mon-lit";
 import { cn } from "@/lib/utils";
-import { emailClient, enregistrerProjet, lireProjet, nouvelId } from "@/lib/projets";
+import { ecrireEnCours, emailClient, enregistrerProjet, lireEnCours, lireProjet, nouvelId, oublierEnCours } from "@/lib/projets";
 import { estPiste, totalMonLit } from "@/lib/mon-lit";
 import { GarderMonLit, PanneauMonLit, ResumeMonLit, type StatutEnregistrement } from "@/components/anne/mon-lit/panneau";
 import { AnneEcrit, AvatarAnne } from "@/components/anne/bulles";
@@ -107,24 +107,38 @@ type Question = { question?: string; reponses?: { libelle?: string; detail?: str
 export function AnneChat({
   premierMessage,
   projetId,
+  conversationId,
   presentation = "deballe",
 }: {
   premierMessage?: string;
   projetId?: string;
+  conversationId?: string;
   presentation?: Presentation;
 }) {
-  const [initial, setInitial] = useState<{ id: string; messages: UIMessage[]; nom?: string } | null>(null);
+  const [initial, setInitial] = useState<{ id: string; messages: UIMessage[]; nom?: string; reprise?: boolean } | null>(null);
+  const [nouvelle, setNouvelle] = useState(0);
   useEffect(() => {
     let actif = true;
-    (projetId ? lireProjet(projetId) : Promise.resolve(undefined)).then((existant) => {
-      if (actif) setInitial(
-          existant ? { id: existant.id, messages: existant.messages, nom: existant.nom } : { id: nouvelId(), messages: [] }
-        );
-    });
+    (async () => {
+      // 1. Un lit enregistré (?projet=…). 2. La conversation en cours sur cet appareil (?c=…, ou /chat sans rien).
+      // 3. Sinon une nouvelle conversation (ex. depuis la page d'accueil, avec ?q=…).
+      const existant = projetId ? await lireProjet(projetId) : undefined;
+      const enCours = lireEnCours();
+      const reprendre = !nouvelle && enCours && enCours.messages.length && (conversationId ? enCours.id === conversationId : !premierMessage);
+      const choix = existant
+        ? { id: existant.id, messages: existant.messages, nom: existant.nom }
+        : reprendre
+          ? { id: enCours.id, messages: enCours.messages, nom: enCours.nom, reprise: true }
+          : { id: nouvelId(), messages: [] };
+      if (!actif) return;
+      // L'adresse garde l'identifiant (et perd ?q=…) : recharger la page reprend la même conversation.
+      if (!existant) window.history.replaceState(null, "", `/chat?c=${encodeURIComponent(choix.id)}`);
+      setInitial(choix);
+    })();
     return () => {
       actif = false;
     };
-  }, [projetId]);
+  }, [projetId, conversationId, premierMessage, nouvelle]);
   if (!initial) return <div className="flex-1" />;
   return (
     <ChatAnne
@@ -133,7 +147,12 @@ export function AnneChat({
       messagesInitiaux={initial.messages}
       nomInitial={initial.nom}
       presentation={presentation}
-      premierMessage={initial.messages.length ? undefined : premierMessage}
+      premierMessage={initial.messages.length || initial.reprise ? undefined : conversationId ? undefined : premierMessage}
+      onRecommencer={() => {
+        oublierEnCours();
+        setInitial(null);
+        setNouvelle((n) => n + 1);
+      }}
     />
   );
 }
@@ -144,12 +163,14 @@ function ChatAnne({
   messagesInitiaux,
   nomInitial,
   presentation,
+  onRecommencer,
 }: {
   premierMessage?: string;
   projetId: string;
   messagesInitiaux: UIMessage[];
   nomInitial?: string;
   presentation: Presentation;
+  onRecommencer: () => void;
 }) {
   const { messages, sendMessage, status, error, regenerate } = useChat({
     id: projetId,
@@ -158,6 +179,7 @@ function ChatAnne({
   });
   const [sauvegarde, setSauvegarde] = useState<{ pour?: unknown; statut: StatutEnregistrement }>({ statut: "non" });
   const [nomLit, setNomLit] = useState(nomInitial ?? "");
+  const [confirmer, setConfirmer] = useState(false);
   const [connecte, setConnecte] = useState(false);
   useEffect(() => {
     emailClient().then((e) => setConnecte(!!e));
@@ -206,6 +228,11 @@ function ChatAnne({
   }, [messages, status]);
 
   const etatChat = useMemo(() => dernierEtat(messages), [messages]);
+
+  // La conversation est gardée sur l'appareil à chaque message (un rechargement reprend là où on en était).
+  useEffect(() => {
+    if (messages.length && status !== "streaming") ecrireEnCours({ id: projetId, messages, nom: nomLit || undefined });
+  }, [messages, status, projetId, nomLit]);
 
   // Le mode projet (19/12/2026, 1 h 25) : dès que le matelas est choisi, le client compose son lit.
   // Il est gardé dans ce navigateur, par projet. « Mon lit » suit alors le lit composé.
@@ -398,12 +425,28 @@ function ChatAnne({
             {/* Présentation d'Anne */}
             <div className="mb-8 flex items-center gap-4">
               <AvatarAnne taille={56} />
-              <div>
+              <div className="flex-1">
                 <p className="font-serif text-2xl leading-none text-navy">Anne de Lys</p>
                 <p className="mt-1.5 text-[11px] font-medium tracking-[0.16em] text-gold-deep">
                   CONSEILLÈRE LITERIE · IA
                 </p>
               </div>
+              {messages.length > 0 &&
+                (confirmer ? (
+                  <span className="flex items-center gap-3 text-sm">
+                    <span className="text-graphite">Tout effacer ?</span>
+                    <button onClick={onRecommencer} className="min-h-11 text-navy underline underline-offset-4">
+                      Oui
+                    </button>
+                    <button onClick={() => setConfirmer(false)} className="min-h-11 text-gold-deep underline underline-offset-4">
+                      Non
+                    </button>
+                  </span>
+                ) : (
+                  <button onClick={() => setConfirmer(true)} className="min-h-11 text-sm text-gold-deep underline underline-offset-4">
+                    Recommencer
+                  </button>
+                ))}
             </div>
 
             {messages.length === 0 && (
