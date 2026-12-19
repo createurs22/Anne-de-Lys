@@ -21,7 +21,7 @@ function dimensionSommier(p: Produit, dim: string) {
   return p.prix[jumeles] !== undefined ? jumeles : null;
 }
 
-const confortSommier = (p: Produit) => p.description?.match(/confort\s+(\w+)/i)?.[1]?.toLowerCase() ?? null;
+const confortSommier = (p: Produit) => p.description?.match(/confort\s+(\p{L}+)/iu)?.[1]?.toLowerCase() ?? null;
 const hauteurSommier = (p: Produit) => {
   const h = p.description?.match(/hauteur\s*:?\s*(\d+)/i)?.[1];
   return h ? Number(h) : (p.epaisseurCm ?? null);
