@@ -12,6 +12,8 @@ import { z } from "zod";
 import { ANNE_PROMPT, CONSIGNES_INVITATION_CONJOINT, RAPPEL_REGLES } from "@/lib/anne-prompt";
 import { consignesBudget } from "@/lib/budget";
 import { alignement } from "@/lib/serveur/alignement";
+import { differences, voisinsEventail, zonesDe } from "@/lib/serveur/eventail";
+import { produitParRef } from "@/lib/catalogue";
 import { INVITATION_CONJOINT } from "@/lib/fonctionnalites";
 import { CATALOGUE, normaliserDimension } from "@/lib/catalogue";
 import { compterPieces, prixLivraison, supplementChambreMemeJour } from "@/lib/livraison";
@@ -50,6 +52,14 @@ export async function POST(req: Request) {
   const { messages, presentation: demandee } = corps;
   const presentation: Presentation = demandee === "revelation" ? "revelation" : "deballe";
   const projet = etatAffiche.safeParse(corps.projet);
+  // Le profil du client tel qu'Anne l'a noté (dernier « Mon lit »), pour choisir les voisins de l'éventail.
+  const profilClient =
+    messages
+      .flatMap((m) => m.parts)
+      .filter((p) => p.type === "tool-mettre_a_jour_mon_lit")
+      .map((p) => (p as { input?: { profil?: Record<string, string> } }).input?.profil)
+      .filter(Boolean)
+      .at(-1) ?? {};
 
   // Tenir sur la durée (test du 19/12/2026) : les règles « répondre d'abord » sont rappelées à la fin du contexte,
   // dans le dernier message du client, à chaque tour (et l'état du mode projet s'il est en cours).
@@ -69,7 +79,7 @@ export async function POST(req: Request) {
     messages: modeles,
     // Anne s'arrête dès qu'elle a posé sa question : le client répond en cliquant.
     // Elle s'arrête aussi après une présentation : le client répond avec les boutons de la présentation.
-    stopWhen: [isStepCount(8), hasToolCall("poser_question"), hasToolCall("presenter_recommandation"), hasToolCall("presenter_deballe")],
+    stopWhen: [isStepCount(8), hasToolCall("poser_question"), hasToolCall("resumer_profil"), hasToolCall("presenter_recommandation"), hasToolCall("presenter_deballe")],
     tools: {
       rechercher_produits: tool({
         description:
@@ -197,11 +207,8 @@ export async function POST(req: Request) {
         inputSchema: z.object({
           dimension: z.string(),
           produitRef: refMatelas.describe("Le choix d'Anne"),
-          monteeRef: refMatelas.optional().describe("La montée en gamme (« Si vous voulez vous faire plaisir »)"),
-          moinsCherRef: refMatelas.optional().describe("Le même confort, moins cher"),
-          zones: z
-            .object({ produit: z.number().int(), montee: z.number().int().optional(), moinsCher: z.number().int().optional() })
-            .describe("Nombre de zones de confort (catalogue)"),
+          // Les deux voisins de l'éventail (une marche en dessous, une marche au-dessus) sont choisis par le site,
+          // d'après le catalogue et le profil du client : Anne ne les donne pas (19/12/2026, 2 h 10).
           resumeReponses: z.string().describe("3 à 4 mots-clés des réponses du client, ex. « chaleur, à deux, confort équilibré »"),
           label: z.object({ produit: z.string().optional(), montee: z.string().optional() }).describe("Label, ex. « Origine France Garantie », seulement s'il existe"),
           textes: z.object({
@@ -216,18 +223,18 @@ export async function POST(req: Request) {
               .min(1)
               .max(3)
               .describe("« Pourquoi lui, pour vous » sur la fiche révélée : trois lignes, chacune partant d'une VRAIE réponse du client"),
-            montee: z.string().optional().describe("UNE ligne sur la montée en gamme, ex. « tout le confort du Bassinot, en plus épais (33 cm), avec 7 zones au lieu de 3 et le label Origine France Garantie ». Jamais « le meilleur »."),
-            moinsCher: z.string().optional().describe("UNE ligne sur le moins cher, ex. « le même accueil équilibré, un peu moins épais (26 cm), sans capitonnage »"),
+
           }),
         }),
         execute: async (e): Promise<Deballe | { ok: false; note: string }> => {
           const produit = vueParRef(e.produitRef, e.dimension);
           if (!produit) return { ok: false, note: "Produit introuvable." };
-          const montee = e.monteeRef ? (vueParRef(e.monteeRef, e.dimension) ?? undefined) : undefined;
-          const moinsCherVu = e.moinsCherRef ? (vueParRef(e.moinsCherRef, e.dimension) ?? undefined) : undefined;
-          // « Le même confort, moins cher » doit l'être vraiment.
-          const moinsCher =
-            moinsCherVu && moinsCherVu.prix !== null && produit.prix !== null && moinsCherVu.prix < produit.prix ? moinsCherVu : undefined;
+          const voisins3 = voisinsEventail(e.produitRef, e.dimension, profilClient);
+          const vue = (p?: { ref: string }) => (p ? (vueParRef(p.ref, e.dimension) ?? undefined) : undefined);
+          const montee = vue(voisins3.montee);
+          const moinsCher = vue(voisins3.moinsCher);
+          const monteeAutre = vue(voisins3.monteeAutre);
+          const choixP = produitParRef(e.produitRef)!;
           const t = e.textes;
           const epeda = produit.marque.toLowerCase() === "epeda";
           // Le capitonnage vient du catalogue, pas du modèle (règle du 18/12/2026).
@@ -261,16 +268,34 @@ export async function POST(req: Request) {
             produit,
             montee,
             moinsCher,
+            monteeAutre,
             pourquoi: t.pourquoi,
-            zones: e.zones,
+            zones: {
+              produit: zonesDe(choixP),
+              montee: voisins3.montee && zonesDe(voisins3.montee),
+              moinsCher: voisins3.moinsCher && zonesDe(voisins3.moinsCher),
+              monteeAutre: voisins3.monteeAutre && zonesDe(voisins3.monteeAutre),
+            },
             capitonneMain: { produit: capitonneMain.produit, montee: capitonneMain.montee },
             label: e.label,
-            differences: t.montee,
-            differencesMoinsCher: t.moinsCher,
+            differences: voisins3.montee && differences(choixP, voisins3.montee),
+            differencesMoinsCher: voisins3.moinsCher && differences(choixP, voisins3.moinsCher),
+            differencesAutre: voisins3.monteeAutre && differences(choixP, voisins3.monteeAutre),
             resumeReponses: e.resumeReponses,
             messages,
           };
         },
+      }),
+      resumer_profil: tool({
+        description:
+          "Le dernier mot du client avant la recommandation : le site affiche « Voici ce que je retiens. », la carte écrite à partir du profil de « Mon lit », puis « y a-t-il autre chose d'important pour vous ? » avec ses boutons. À appeler juste après la réponse au budget (profil à jour), et après chaque correction ou précision du client, sans texte avant (sauf ta phrase de confirmation d'une correction).",
+        inputSchema: z.object({
+          corrige: z
+            .enum(["probleme", "dormeurs", "confort", "dimension", "budget"])
+            .optional()
+            .describe("La ligne que le client vient de corriger, s'il y en a une"),
+        }),
+        execute: async () => ({ ok: true, note: "Carte affichée. Attends la réponse du client." }),
       }),
       proposer_garder_lit: tool({
         description:

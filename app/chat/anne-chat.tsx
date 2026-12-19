@@ -21,8 +21,9 @@ import { DeballeAnne } from "@/components/anne/deballe/deballe";
 import { type VueProduit } from "@/lib/vue-produit";
 import { PresentationRecommandation } from "@/components/anne/reco/recommandation";
 import { ModeProjet } from "@/components/anne/projet/mode-projet";
+import { DernierMot, JeCherche, MONTREZ_MOI, type CleResume } from "@/components/anne/dernier-mot";
 import { AvantPaiement } from "@/components/anne/projet/avant-paiement";
-import { etatProjet, type Compo, type OptionsProjet } from "@/lib/projet";
+import { etatProjet, prixInstallation, type Compo, type OptionsProjet } from "@/lib/projet";
 import { prixLivraison } from "@/lib/livraison";
 
 // Accueil d'Anne (décision d'Alex du 18/12/2026) : version du jour (A) et version du soir (C).
@@ -254,7 +255,9 @@ function ChatAnne({
         `Sans sommier, le protège-matelas n'est plus offert${options?.protection?.prix ? ` : il est à ${options.protection.prix} €` : ""}.`
       );
     else if (compo.sommierRef && compo.teteRef && !suivant.teteRef)
-      setRetrait(`Sans tête de lit, la livraison avec installation reste à ${prixLivraison(2)} €.`);
+      setRetrait(
+        `Sans tête de lit, la livraison dans votre chambre n'est plus offerte : elle reste possible en option, à ${prixLivraison(2)} €.`
+      );
     else if (c.sommierRef || c.teteRef) setRetrait(null);
     setCompo(suivant);
   };
@@ -292,9 +295,13 @@ function ChatAnne({
   // Pendant les questions (avant la présentation), seul le badge « Mon lit mis à jour » s'affiche (18/12 au soir).
   const indexPresentation = messages.findIndex((m) => contientPresentation(m));
   const retenuApres = (idx: number) => {
-    if (indexPresentation < 0 || idx < indexPresentation) return null;
     const suivant = messages[idx + 1];
     if (!suivant || suivant.role !== "assistant") return null;
+    // Le dernier mot : pas de « Anne retient » sous la réponse au budget (la carte en tient lieu),
+    // mais oui sous une correction (19/12/2026, 2 h 20).
+    const resume = suivant.parts.find((pt) => pt.type === "tool-resumer_profil") as { input?: { corrige?: string } } | undefined;
+    if (resume && !resume.input?.corrige) return null;
+    if (!resume && (indexPresentation < 0 || idx < indexPresentation)) return null;
     for (const pt of suivant.parts) {
       const r = (pt as { type: string; input?: { retient?: string } }).type === "tool-mettre_a_jour_mon_lit"
         ? (pt as { input?: { retient?: string } }).input?.retient
@@ -340,6 +347,12 @@ function ChatAnne({
     return suivant.parts.map((p) => (p.type === "text" ? p.text : "")).join("").trim();
   };
 
+  // « C'est tout, montrez-moi » : « Je cherche votre lit. » jusqu'à la présentation.
+  const dernierClient = messages.findLast((m) => m.role === "user");
+  const chercheLeLit =
+    !!dernierClient &&
+    dernierClient.parts.some((pt) => pt.type === "text" && pt.text.startsWith(MONTREZ_MOI.slice(0, 12))) &&
+    !messages.at(-1)?.parts.some((pt) => pt.type === "tool-presenter_deballe" && (pt as { state?: string }).state === "output-available");
   const rechercheEnCours = messages.at(-1)?.parts.some(
     (p) => p.type === "tool-rechercher_produits" && (p as { state?: string }).state !== "output-available"
   );
@@ -353,6 +366,7 @@ function ChatAnne({
             options={options}
             etat={etatCompose}
             aimeMoelleux={aimeMoelleux}
+            accesDifficile={/escalier|etroit|étroit|couloir|colima|sans ascenseur|tourne/i.test(etatChat?.profil.acces ?? "")}
             retrait={retrait}
             onMaj={majCompo}
             onQuestion={() => poserQuestion()}
@@ -363,7 +377,18 @@ function ChatAnne({
         </section>
       ) : compo && options && etatCompose && vue === "paiement" ? (
         <section className="flex min-w-0 flex-1 flex-col">
-          <AvantPaiement etat={etatCompose} matelas={options.matelas} onRetour={() => setVue("projet")} garder={carteGarder} />
+          <AvantPaiement
+            etat={etatCompose}
+            matelas={options.matelas}
+            onRetour={() => setVue("projet")}
+            garder={carteGarder}
+            installation={{
+              cochee: !!compo.installation,
+              prix: prixInstallation(compo, options),
+              offerte: !!(compo.sommierRef && compo.teteRef),
+              onBasculer: () => majCompo({ installation: !compo.installation }),
+            }}
+          />
         </section>
       ) : (
       /* Conversation */
@@ -425,6 +450,20 @@ function ChatAnne({
                               choisie={reponseApres(idx)}
                               onChoisir={envoyer}
                               onPreciser={preciser}
+                            />
+                          );
+                        }
+                        if (p.type === "tool-resumer_profil") {
+                          const corrige = (p as { input?: { corrige?: CleResume } }).input?.corrige;
+                          const profil = dernierEtat(messages.slice(0, idx + 1))?.profil ?? {};
+                          return (
+                            <DernierMot
+                              key={i}
+                              profil={profil}
+                              corrige={corrige}
+                              active={idx === messages.length - 1 && !occupe}
+                              onChoisir={envoyer}
+                              onAutre={preciser}
                             />
                           );
                         }
@@ -512,8 +551,12 @@ function ChatAnne({
                 </div>
               )}
 
-              {(status === "submitted" || rechercheEnCours) && (
-                <AnneEcrit texte={rechercheEnCours ? "Anne consulte le catalogue" : "Anne écrit"} />
+              {occupe && chercheLeLit ? (
+                <JeCherche />
+              ) : (
+                (status === "submitted" || rechercheEnCours) && (
+                  <AnneEcrit texte={rechercheEnCours ? "Anne consulte le catalogue" : "Anne écrit"} />
+                )
               )}
 
               {error && (

@@ -7,7 +7,7 @@
 // n'a pas atteint le bas de la fiche (onBas).
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { dimensionLisible, phraseGarnissage, type VueProduit } from "@/lib/vue-produit";
+import { dimensionLisible, phraseGarnissage, type VueProduit, cm } from "@/lib/vue-produit";
 import type { Raison } from "@/lib/recommandation";
 import { PhotoProduit } from "@/components/anne/carte-produit";
 import { PrixAnne } from "@/components/anne/prix-anne";
@@ -96,7 +96,7 @@ export function FicheRevelee({
             {p.nom}
           </p>
           <p className="adl-rideau-texte text-sm text-graphite" style={texte(2)}>
-            {[p.dimension && dimensionLisible(p.dimension), p.epaisseurCm && `${p.epaisseurCm} cm`, zones && `${zones} zones`]
+            {[p.dimension && dimensionLisible(p.dimension), p.epaisseurCm && `${cm(p.epaisseurCm)}`, zones && `${zones} zones`]
               .filter(Boolean)
               .join(" · ")}
           </p>

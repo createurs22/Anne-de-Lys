@@ -6,7 +6,7 @@ import Image from "next/image";
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { dimensionLisible, type VueProduit } from "@/lib/vue-produit";
+import { dimensionLisible, type VueProduit, cm } from "@/lib/vue-produit";
 import { PrixAnne } from "@/components/anne/prix-anne";
 
 const ONGLETS = ["En coupe", "Fiche technique", "Garanties"] as const;
@@ -15,7 +15,7 @@ const ONGLETS = ["En coupe", "Fiche technique", "Garanties"] as const;
 export function lignesFiche(produit: VueProduit) {
   return [
     ["Confort", produit.confort],
-    ["Épaisseur", produit.epaisseurCm ? `${produit.epaisseurCm} cm` : null],
+    ["Épaisseur", produit.epaisseurCm ? `${cm(produit.epaisseurCm)}` : null],
     ["Dimension", produit.dimension ? `${dimensionLisible(produit.dimension)} cm` : null],
     ["Collection", `${produit.marque} ${produit.collection}`],
     ["Fabrication", produit.fabriqueEnFrance ? "France" : null],

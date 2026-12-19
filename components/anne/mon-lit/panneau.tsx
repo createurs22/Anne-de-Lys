@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { estPiste, totalConseilleMonLit, type EtatMonLit, type LigneMonLit } from "@/lib/mon-lit";
 import { PrixAnne } from "@/components/anne/prix-anne";
 import { cn } from "@/lib/utils";
-import { dimensionLisible, euros, type VueProduit } from "@/lib/vue-produit";
+import { dimensionLisible, euros, type VueProduit, cm } from "@/lib/vue-produit";
 import { lireConfort } from "@/components/anne/echelle-confort";
 import { SchemaCouches, type CleCouche } from "./couches";
 
@@ -58,7 +58,7 @@ function ficheMatelas(v: VueProduit): { k: string; v: string }[] {
   return [
     { k: "Accueil", v: conf ?? mot(c.accueil) },
     { k: "Soutien", v: sout ?? mot(c.soutien) },
-    { k: "Épaisseur", v: v.epaisseurCm ? `${v.epaisseurCm} cm` : null },
+    { k: "Épaisseur", v: v.epaisseurCm ? `${cm(v.epaisseurCm)}` : null },
     { k: "Collection", v: `${v.marque} ${v.collection}` },
     { k: "Fabrication", v: v.fabriqueEnFrance ? "France (Normandie)" : null },
   ].filter((x): x is { k: string; v: string } => !!x.v);

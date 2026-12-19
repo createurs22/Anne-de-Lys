@@ -44,3 +44,6 @@ export function avecArticle(nom: string) {
   if (FEMININS.includes(nom)) return /^[AEIOUÉ]/.test(nom) ? `l'${nom}` : `la ${nom}`;
   return /^[AEIOUÉ]/.test(nom) ? `l'${nom}` : `le ${nom}`;
 }
+
+// Une mesure en centimètres, à la française (« 13,5 cm »).
+export const cm = (n: number) => `${String(n).replace(".", ",")} cm`;

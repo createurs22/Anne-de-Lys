@@ -4,7 +4,7 @@
 // un message court à la fois, un seul visuel par message. Petit séquenceur côté navigateur :
 // le modèle n'est pas rappelé entre les messages.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { euros, dimensionLisible, phraseGarnissage, type VueProduit } from "@/lib/vue-produit";
+import { euros, dimensionLisible, phraseGarnissage, type VueProduit, cm } from "@/lib/vue-produit";
 import type { Deballe, MessageDeballe } from "@/lib/recommandation";
 import { AnneEcrit, BulleAnne } from "@/components/anne/bulles";
 import { PhotoProduit } from "@/components/anne/carte-produit";
@@ -115,7 +115,7 @@ function CarteProduitDeballe({ p, capitonne, onFiche }: { p: VueProduit; capiton
             <MarqueProduit produit={p} className="mb-1" />
             <p className="font-serif text-[28px] leading-none text-navy">{p.nom}</p>
             <p className="mt-1 text-xs text-graphite">
-              {[p.dimension && dimensionLisible(p.dimension), p.epaisseurCm && `${p.epaisseurCm} cm`].filter(Boolean).join(" · ")}
+              {[p.dimension && dimensionLisible(p.dimension), p.epaisseurCm && `${cm(p.epaisseurCm)}`].filter(Boolean).join(" · ")}
             </p>
           </div>
         </div>
@@ -163,7 +163,7 @@ function FaceAFacePhotos({
               <MarqueProduit produit={p} className="text-[11px]" />
               <span className="font-serif text-[24px] leading-tight text-navy">{p.nom}</span>
               <span className="text-xs text-graphite">
-                {[p.epaisseurCm && `${p.epaisseurCm} cm`, zones && `${zones} zones`].filter(Boolean).join(" · ")}
+                {[p.epaisseurCm && `${cm(p.epaisseurCm)}`, zones && `${zones} zones`].filter(Boolean).join(" · ")}
               </span>
               {p.prix !== null && (
                 <PrixAnne prix={p.prix} prixConseille={p.prixConseille} marque={p.marque} taille="face" className="mt-2" />
@@ -229,7 +229,7 @@ function Revelation({ p, anime, onFiche }: { p: VueProduit; anime: boolean; onFi
           {p.nom}
         </p>
         <p className="adl-rideau-texte text-sm text-ivory/80" style={texte(2)}>
-          {[p.dimension && dimensionLisible(p.dimension), p.epaisseurCm && `${p.epaisseurCm} cm`].filter(Boolean).join(" · ")}
+          {[p.dimension && dimensionLisible(p.dimension), p.epaisseurCm && `${cm(p.epaisseurCm)}`].filter(Boolean).join(" · ")}
         </p>
         {p.prix !== null && (
           <div className="adl-rideau-texte mt-3 border-t border-linen/25 pt-3" style={texte(3)}>
