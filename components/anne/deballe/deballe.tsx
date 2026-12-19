@@ -3,7 +3,7 @@
 // La déballe en version chat (maquettes du 18/12/2026, page 3) : Anne présente comme en boutique,
 // un message court à la fois, un seul visuel par message. Petit séquenceur côté navigateur :
 // le modèle n'est pas rappelé entre les messages.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { euros, dimensionLisible, phraseGarnissage, type VueProduit } from "@/lib/vue-produit";
 import type { Deballe, MessageDeballe } from "@/lib/recommandation";
 import { AnneEcrit, BulleAnne } from "@/components/anne/bulles";
@@ -13,6 +13,8 @@ import { Preuves } from "@/components/anne/preuves";
 import { MarqueProduit } from "@/components/anne/marque-produit";
 import { FicheComplete } from "@/components/anne/reco/fiche-complete";
 import { SchemaCoupe, SchemaZones } from "./schemas";
+import { FicheRevelee } from "./fiche-revelee";
+import { Eventail } from "./eventail";
 import { PrixAnne } from "@/components/anne/prix-anne";
 import { ArrowRight } from "lucide-react";
 
@@ -21,10 +23,9 @@ const mots = (t: string) => t.trim().split(/\s+/).length;
 // lecture 1,5 s + 20 ms par mot, plafonnée à 2,5 s ; un visuel ajoute 0,6 s d'arrivée et 1 s de regard.
 const ecrit = (m: MessageDeballe) => (mots(m.texte) > 35 ? 1200 : 900);
 const attente = (m: MessageDeballe) => Math.min(2500, 1500 + 20 * mots(m.texte)) + (m.visuel === "aucun" ? 0 : 1000);
-const REGARD_REVELATION_MS = 5000; // après la révélation : on attend que le client fasse défiler, sinon 5 s
 
-// La réassurance (test du 18/12/2026) : un seul bloc bleu nuit, le seul de la présentation.
-function Reassurance({ p }: { p: VueProduit }) {
+// La réassurance : un seul bloc bleu nuit, le seul du parcours (juste avant le paiement depuis le 19/12/2026).
+export function Reassurance({ p }: { p: VueProduit }) {
   return (
     <div className="flex flex-col gap-3 rounded-[20px] bg-navy p-5 text-ivory">
       <p className="text-[11px] font-medium tracking-[0.18em] text-gold-light">VOUS ÊTES TRANQUILLE</p>
@@ -307,43 +308,29 @@ export function DeballeAnne({
   const [vus, setVus] = useState(enDirect ? 1 : total); // messages affichés
   const [phase, setPhase] = useState<"ecrit" | "texte" | "visuel">(enDirect ? "ecrit" : "visuel");
   const [pausesPassees, setPausesPassees] = useState<Set<string>>(() => new Set(enDirect ? [] : ["voir", "decouvrir"]));
-  const [regardFini, setRegardFini] = useState(!enDirect);
+  const [basAtteint, setBasAtteint] = useState(!enDirect); // le client a fait défiler jusqu'au bas de la fiche révélée
   const [fiche, setFiche] = useState<VueProduit | null>(null);
   const [choisi, setChoisi] = useState<string | null>(null);
   const finRef = useRef<HTMLDivElement>(null);
+  const revelationRef = useRef<HTMLDivElement>(null);
   const fini = vus >= total && phase === "visuel";
   const courant = d.messages[vus - 1];
   // Pause en cours : le message est affiché et attend le bouton du client.
   const pause = courant && phase === "visuel" && courant.pause && !pausesPassees.has(courant.pause) ? courant.pause : null;
-  // Après la révélation : on attend que le client fasse défiler (ou 5 s).
-  const regard = !!courant && courant.visuel === "revelation" && phase === "visuel" && !regardFini;
+  // Après la révélation : rien n'arrive tant que le client n'a pas atteint le bas de la fiche (19/12/2026, 1 h 25).
+  const regard = !!courant && courant.visuel === "revelation" && phase === "visuel" && !basAtteint;
 
   useEffect(() => {
     onEtat(fini);
   }, [fini, onEtat]);
 
-  // Suit la présentation à l'écran tant que le client ne l'a pas interrompue.
+  // Suit la présentation à l'écran tant que le client ne l'a pas interrompue. Sur la fiche révélée, on s'arrête
+  // en haut de la fiche : c'est le client qui la fait défiler.
   useEffect(() => {
-    if (enDirect && !enPause) finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [vus, phase, pause, enDirect, enPause]);
-
-  // Regard sur la révélation : le premier défilement du client, ou 5 s, fait arriver la suite.
-  useEffect(() => {
-    if (!regard) return;
-    const fin = () => setRegardFini(true);
-    const t = setTimeout(fin, REGARD_REVELATION_MS);
-    // On laisse passer le défilement automatique vers la carte avant d'écouter celui du client.
-    const ecoute = setTimeout(() => {
-      window.addEventListener("wheel", fin, { once: true, passive: true });
-      window.addEventListener("touchmove", fin, { once: true, passive: true });
-    }, 1200);
-    return () => {
-      clearTimeout(t);
-      clearTimeout(ecoute);
-      window.removeEventListener("wheel", fin);
-      window.removeEventListener("touchmove", fin);
-    };
-  }, [regard]);
+    if (!enDirect || enPause) return;
+    if (regard) revelationRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    else finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [vus, phase, pause, enDirect, enPause, regard]);
 
   useEffect(() => {
     if (!courant || enPause || pause || regard) return;
@@ -361,19 +348,23 @@ export function DeballeAnne({
         setVus((v) => v + 1);
         setPhase("ecrit");
       },
-      courant.visuel === "revelation" ? 0 : attente(courant)
+      courant.visuel === "revelation" ? 1200 : attente(courant)
     );
     return () => clearTimeout(t);
   }, [courant, phase, vus, total, enPause, pause, regard]);
 
   const avancer = (p: string) => setPausesPassees((s) => new Set(s).add(p));
+  // Le bas de la fiche ne compte qu'une fois le lever de rideau joué (2 s), pour une fiche qui tient dans l'écran.
+  const finDeFiche = useCallback(() => {
+    setTimeout(() => setBasAtteint(true), 2000);
+  }, []);
 
   // « Passer la présentation » mène directement à la révélation ; la suite se joue ensuite normalement.
   const iRevelation = d.messages.findIndex((m) => m.visuel === "revelation");
   const passer = () => {
     setPausesPassees(new Set(["voir", "decouvrir"]));
     if (iRevelation < 0 || vus > iRevelation) {
-      setRegardFini(true);
+      setBasAtteint(true);
       setVus(total);
     } else setVus(iRevelation + 1);
     setPhase("visuel");
@@ -388,7 +379,22 @@ export function DeballeAnne({
       case "coupe":
         return <SchemaCoupe capitonne={d.produit.capitonne} garnissage={phraseGarnissage(d.produit.garnissage)} />;
       case "revelation":
-        return <Revelation p={d.produit} anime={enDirect} onFiche={() => setFiche(d.produit)} />;
+        return d.pourquoi ? (
+          <FicheRevelee p={d.produit} pourquoi={d.pourquoi} zones={d.zones.produit} anime={enDirect} onBas={finDeFiche} />
+        ) : (
+          <Revelation p={d.produit} anime={enDirect} onFiche={() => setFiche(d.produit)} />
+        );
+      case "eventail":
+        return (
+          <Eventail
+            d={d}
+            choisi={choisi}
+            onChoisir={(p) => {
+              setChoisi(p.ref);
+              onChoisir(p);
+            }}
+          />
+        );
       case "produit":
         return <CarteProduitDeballe p={d.produit} capitonne={d.produit.capitonne} onFiche={() => setFiche(d.produit)} />;
       case "reassurance":
@@ -427,7 +433,7 @@ export function DeballeAnne({
         if (estCourant && phase === "ecrit") return <AnneEcrit key={m.n} />;
         const montreVisuel = !estCourant || phase === "visuel";
         return (
-          <div key={m.n} className="flex flex-col gap-3">
+          <div key={m.n} className="flex flex-col gap-3" ref={m.visuel === "revelation" ? revelationRef : undefined}>
             <BulleAnne>
               <p className="sr-only">
                 {m.n} · {m.titre}
@@ -436,7 +442,10 @@ export function DeballeAnne({
               {m.visuel === "montee" && montreVisuel && <EncartMeilleur d={d} />}
             </BulleAnne>
             {m.visuel === "montee" && montreVisuel && <EcartPrix d={d} />}
-            {montreVisuel && m.visuel !== "aucun" && m.visuel !== "montee" && <div className="adl-entree pl-12">{visuel(m)}</div>}
+            {montreVisuel && m.visuel !== "aucun" && m.visuel !== "montee" && (
+              // La fiche révélée et l'éventail prennent toute la largeur du téléphone.
+              <div className={m.visuel === "revelation" || m.visuel === "eventail" ? "adl-entree md:pl-12" : "adl-entree pl-12"}>{visuel(m)}</div>
+            )}
           </div>
         );
       })}

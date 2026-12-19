@@ -1,0 +1,193 @@
+// Le mode projet (prompt CTO du 19/12/2026, 1 h 25, sections 4 à 6) : le client compose son lit, étape par étape,
+// dès que son matelas est choisi. Ce fichier ne contient ni prix ni produit inventé : les options viennent du
+// catalogue (lib/serveur/projet.ts), les prix sont calculés côté serveur (prix d'Anne).
+import type { EtatMonLit, LigneMonLit } from "@/lib/mon-lit";
+import { compterPieces, prixLivraison } from "@/lib/livraison";
+import { avecArticle, type VueProduit } from "@/lib/vue-produit";
+
+// Les sommiers qu'Epeda associe à chaque matelas (catalogues Epeda 2025). Le premier est « le sommier conçu pour
+// ce matelas » ; le second « aussi associé ». Le plus moelleux passe devant si le client aime le moelleux.
+export const SOMMIERS_ASSOCIES: Record<string, string[]> = {
+  "matelas-macassar": ["sommier-suite", "sommier-laiton"],
+  "matelas-gaya": ["sommier-suite", "sommier-laiton"],
+  "matelas-bassinot": ["sommier-suite", "sommier-laiton"],
+  "matelas-chaillot": ["sommier-suite", "sommier-laiton"],
+  "matelas-zephyr": ["sommier-suite", "sommier-laiton"],
+  "matelas-molitor": ["sommier-suite", "sommier-rotin"],
+  "matelas-nymphe": ["sommier-suite", "sommier-rotin"],
+  "matelas-dauphine": ["sommier-suite", "sommier-rotin"],
+  "matelas-flore": ["sommier-suite", "sommier-rotin"],
+  "matelas-orpheon": ["sommier-suite", "sommier-rotin"],
+  "matelas-brume": ["sommier-suite", "sommier-rotin"],
+  "matelas-marquette": ["sommier-noyer", "sommier-suite"],
+  "matelas-broadway": ["sommier-noyer", "sommier-suite"],
+  "matelas-embrun": ["sommier-noyer", "sommier-suite"],
+  "matelas-gatsby": ["sommier-noyer", "sommier-suite"],
+  "matelas-atoll": ["sommier-noyer", "sommier-suite"],
+  "matelas-galactique": ["sommier-celeste", "sommier-terrestre"],
+  "matelas-perseides": ["sommier-celeste", "sommier-terrestre"],
+  "matelas-calliste": ["sommier-celeste", "sommier-univers"],
+  "matelas-morphee": ["sommier-celeste", "sommier-univers"],
+  "matelas-cassiopee": ["sommier-celeste", "sommier-univers"],
+  "matelas-lyrides": ["sommier-lunaire", "sommier-univers"],
+  "matelas-astree": ["sommier-lunaire", "sommier-univers"],
+};
+export const SOMMIERS_MOELLEUX = ["sommier-laiton", "sommier-rotin"];
+
+export const HAUTEURS_PIEDS = [10, 15, 17, 20] as const;
+export const PROTECTION_OFFERTE = "protection-coton-absorb"; // le protège-matelas absorbant (décision du 19/12/2026)
+export const REF_LIVRAISON = "livraison-installation";
+
+export type OptionSommier = { vue: VueProduit; role: "concu" | "aussi"; confort: string | null; hauteurCm: number | null };
+export type OptionPieds = { vue: VueProduit; hauteur: number; teinte: string };
+export type OptionTete = { vue: VueProduit; coloris: string[] };
+export type OptionsProjet = {
+  dimension: string;
+  matelas: VueProduit;
+  sommiers: OptionSommier[];
+  quantitePieds: number; // 2 jeux sous deux sommiers jumelés
+  pieds: OptionPieds[];
+  coloris: string[];
+  tetes: OptionTete[];
+  protection: VueProduit | null;
+};
+
+export type Compo = {
+  matelasRef: string;
+  dimension: string;
+  sommierRef?: string | null;
+  gardeSommier?: boolean;
+  hauteurPieds?: number;
+  piedsRef?: string | null;
+  coloris?: string | null;
+  teteRef?: string | null;
+  pasDeTete?: boolean;
+  protection?: boolean; // ajoutée par le client (sans sommier, elle est payante)
+  etape: number; // 1 matelas … 5 protection, 6 avant le paiement
+};
+
+export const ETAPES = ["Matelas", "Sommier et pieds", "Coloris", "Tête de lit", "Protection"] as const;
+
+// Noms des tissus tels qu'on les lit (le catalogue les donne sans accents) et une teinte pour la pastille.
+export const TISSUS: Record<string, { nom: string; teinte: string }> = {
+  "Chenille Ocre": { nom: "Chenillé ocre", teinte: "#C08B3E" },
+  "Chenille Gris": { nom: "Chenillé gris", teinte: "#8E8C88" },
+  "Chenille Fougere": { nom: "Chenillé fougère", teinte: "#6E7B55" },
+  "Chenille Grege": { nom: "Chenillé grège", teinte: "#B7AA94" },
+  "Chenille Lin": { nom: "Chenillé lin", teinte: "#D8CCB4" },
+  "Jersey Galet": { nom: "Jersey galet", teinte: "#A59C8E" },
+  "Jersey Gris Fonce": { nom: "Jersey gris foncé", teinte: "#4D4D4F" },
+  "Trame Gris Clair": { nom: "Tramé gris clair", teinte: "#BDBDBA" },
+  "Trame Jeans": { nom: "Tramé jeans", teinte: "#4F6379" },
+  "Trame Marron": { nom: "Tramé marron", teinte: "#6B5343" },
+  "Chevron Lin": { nom: "Tramé chevron lin", teinte: "#CFC4AE" },
+  "Chine Gris Urbain": { nom: "Chiné gris urbain", teinte: "#77787A" },
+  "Chine Naturel": { nom: "Chiné naturel", teinte: "#CBC1AE" },
+  "Tisse Gris Fume": { nom: "Tissé gris fumé", teinte: "#62615F" },
+  "Tisse Taupe": { nom: "Tissé taupe", teinte: "#8A7B6C" },
+  "Enduit Moka": { nom: "Enduit moka", teinte: "#5A4336" },
+  "Gris Anthracite": { nom: "Gris anthracite", teinte: "#3F4043" },
+  "Gris Perle": { nom: "Gris perle", teinte: "#BFBDB8" },
+  Sable: { nom: "Sable", teinte: "#CDB894" },
+  Terracotta: { nom: "Terracotta", teinte: "#B4653F" },
+  "Trame Argente": { nom: "Tramé argenté", teinte: "#A9A9A6" },
+  "Trame Denim": { nom: "Tramé denim", teinte: "#3E5470" },
+  "Trame Mordore": { nom: "Tramé mordoré", teinte: "#9C7A45" },
+  "Velours Bleu": { nom: "Velours bleu", teinte: "#25395E" },
+  "Vert D'Eau": { nom: "Vert d'eau", teinte: "#A9C1B4" },
+  "Vieux Rose": { nom: "Vieux rose", teinte: "#C59A94" },
+};
+export const nomTissu = (c: string) => TISSUS[c]?.nom ?? c;
+
+// La phrase d'Anne pour le sommier, d'après le sommier proposé en premier et le confort du client.
+export function phraseSommier(matelas: string, s: OptionSommier, aimeMoelleux: boolean) {
+  const confort = (s.confort ?? "").toLowerCase();
+  const raison =
+    aimeMoelleux && /moelleux|medium/.test(confort)
+      ? "Vous aimez le moelleux : c'est celui que je vous conseille."
+      : !aimeMoelleux && /ferme/.test(confort)
+        ? "Vous aimez le ferme : c'est celui que je vous conseille."
+        : "C'est celui que je vous conseille.";
+  return `Pour ${avecArticle(matelas)}, Epeda a conçu ${avecArticle(s.vue.nom)}. ${raison}`;
+}
+
+const ligne = (v: VueProduit, extra: Partial<LigneMonLit> = {}): LigneMonLit => ({
+  ref: v.ref,
+  nom: v.nom,
+  categorie: v.categorie as LigneMonLit["categorie"],
+  dimension: v.dimension ?? undefined,
+  quantite: 1,
+  prixUnitaire: v.prix ?? 0,
+  prixConseille: v.prixConseille,
+  pourquoi: "",
+  choisi: true,
+  ...extra,
+});
+
+// Le lit composé, en lignes de « Mon lit » (prix d'Anne venus du serveur), avec les cadeaux :
+// sommier → protège-matelas absorbant offert (envoi 1, avant le lit) ;
+// sommier + tête de lit → livraison avec installation dans la chambre et reprise offerte.
+export function lignesProjet(c: Compo, o: OptionsProjet): LigneMonLit[] {
+  const lignes: LigneMonLit[] = [ligne(o.matelas)];
+  const sommier = c.sommierRef ? o.sommiers.find((s) => s.vue.ref === c.sommierRef) : undefined;
+  const pieds = sommier && c.piedsRef ? o.pieds.find((p) => p.vue.ref === c.piedsRef) : undefined;
+  const tete = c.teteRef ? o.tetes.find((t) => t.vue.ref === c.teteRef) : undefined;
+  const tissu = c.coloris ? ` · ${nomTissu(c.coloris)}` : "";
+  if (sommier) lignes.push(ligne(sommier.vue, { nom: `Sommier ${sommier.vue.nom}${tissu}` }));
+  if (pieds) lignes.push(ligne(pieds.vue, { quantite: o.quantitePieds, prixConseille: null }));
+  if (tete) lignes.push(ligne(tete.vue, { nom: `Tête de lit ${tete.vue.nom}${tissu}` }));
+  if (o.protection && (sommier || c.protection)) {
+    lignes.push(
+      sommier
+        ? ligne(o.protection, { prixUnitaire: 0, prixConseille: null, offertAuLieuDe: o.protection.prix ?? undefined, envoi: 1 })
+        : ligne(o.protection, { prixConseille: null, envoi: 1 })
+    );
+  }
+  const pieces = compterPieces(lignes);
+  const prixLiv = prixLivraison(Math.max(1, pieces));
+  const offerte = !!(sommier && tete);
+  lignes.push({
+    ref: REF_LIVRAISON,
+    nom: "Livraison avec installation dans la chambre et reprise de l'ancien lit",
+    categorie: "service",
+    quantite: 1,
+    prixUnitaire: offerte ? 0 : prixLiv,
+    offertAuLieuDe: offerte ? prixLiv : undefined,
+    pourquoi: "",
+    choisi: true,
+  });
+  return lignes;
+}
+
+export function etatProjet(c: Compo, o: OptionsProjet, profil: EtatMonLit["profil"] = {}): EtatMonLit {
+  return { profil: { ...profil, dimension: profil.dimension ?? c.dimension }, lignes: lignesProjet(c, o) };
+}
+
+// Les cadeaux (version simplifiée d'Alex du 19/12/2026, 1 h 23) : seulement les cadeaux acquis, puis une phrase.
+export function cadeaux(c: Compo, o: OptionsProjet) {
+  const sommier = c.sommierRef ? o.sommiers.find((s) => s.vue.ref === c.sommierRef) : undefined;
+  const tete = !!c.teteRef;
+  const valeurProtection = o.protection?.prix ?? null;
+  const conseille = o.sommiers[0]?.vue.nom;
+  const pieces = 1 + (sommier ? 1 : 0) + (tete ? 1 : 0);
+  const acquis: { nom: string; valeur: number | null; offert: string }[] = [];
+  if (sommier) acquis.push({ nom: "Protège-matelas absorbant", valeur: valeurProtection, offert: "offert" });
+  if (sommier && tete) acquis.push({ nom: "Livraison, installation, reprise", valeur: prixLivraison(pieces), offert: "offerte" });
+  const prochain = !sommier
+    ? `Ajoutez le sommier ${conseille ?? ""} : votre protège-matelas est offert.`.replace("  ", " ")
+    : !tete
+      ? `Ajoutez une tête de lit : la livraison avec installation et reprise (${prixLivraison(3)} €) est offerte.`
+      : "Votre lit est complet : vos deux cadeaux sont acquis.";
+  return { acquis, prochain };
+}
+
+export const COUCHES = ["Matelas", "Sommier", "Pieds", "Tête", "Protection"] as const;
+export function couchesRemplies(c: Compo) {
+  return {
+    Matelas: true,
+    Sommier: !!c.sommierRef,
+    Pieds: !!(c.sommierRef && c.piedsRef),
+    Tête: !!c.teteRef,
+    Protection: !!(c.sommierRef || c.protection),
+  } as Record<(typeof COUCHES)[number], boolean>;
+}

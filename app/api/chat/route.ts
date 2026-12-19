@@ -9,13 +9,14 @@ import {
   type UIMessage,
 } from "ai";
 import { z } from "zod";
-import { ANNE_PROMPT, CONSIGNES_INVITATION_CONJOINT } from "@/lib/anne-prompt";
+import { ANNE_PROMPT, CONSIGNES_INVITATION_CONJOINT, RAPPEL_REGLES } from "@/lib/anne-prompt";
+import { consignesBudget } from "@/lib/budget";
+import { alignement } from "@/lib/serveur/alignement";
 import { INVITATION_CONJOINT } from "@/lib/fonctionnalites";
 import { CATALOGUE, normaliserDimension } from "@/lib/catalogue";
 import { compterPieces, prixLivraison, supplementChambreMemeJour } from "@/lib/livraison";
-import { categorie, etatMonLit } from "@/lib/mon-lit";
+import { categorie, etatAffiche, etatMonLit, type EtatMonLit } from "@/lib/mon-lit";
 import { corrigerEtat, prixProduit, vueParRef } from "@/lib/serveur/produits";
-import { euros } from "@/lib/vue-produit";
 import type { Deballe, Presentation, Recommandation } from "@/lib/recommandation";
 
 // Références acceptées pour une recommandation : les matelas et ensembles du catalogue (le modèle ne peut pas en inventer).
@@ -32,28 +33,40 @@ const CONSIGNE_PRESENTATION: Record<Presentation, string> = {
     "\n\n# Présentation de la recommandation (mode du site : révélation)\nPour présenter ta recommandation, appelle presenter_recommandation (jamais presenter_deballe), sans texte avant : l'outil affiche l'analyse, la révélation et le trio.",
 };
 
-const N_PHRASE_PRIX = 43;
+// L'état du lit composé en mode projet, résumé pour Anne (elle répond aux questions sans le redemander).
+function resumeProjet(etat: EtatMonLit) {
+  const lignes = etat.lignes
+    .filter((l) => l.choisi)
+    .map((l) => `${l.nom}${l.dimension ? ` (${l.dimension})` : ""} : ${l.prixUnitaire === 0 ? "offert" : `${l.prixUnitaire * (l.quantite ?? 1)} €`}`);
+  return lignes.length ? `Le client compose son lit en mode projet. Son lit pour l'instant : ${lignes.join(" ; ")}.` : "";
+}
 
 export const maxDuration = 60;
 
 const MODELE = process.env.ANNE_MODEL ?? "anthropic/claude-sonnet-5.5";
 
 export async function POST(req: Request) {
-  const { messages, presentation: demandee }: { messages: UIMessage[]; presentation?: string } = await req.json();
+  const corps: { messages: UIMessage[]; presentation?: string; projet?: unknown } = await req.json();
+  const { messages, presentation: demandee } = corps;
   const presentation: Presentation = demandee === "revelation" ? "revelation" : "deballe";
-  // La phrase sur le prix n'est dite qu'une fois par conversation, même si le client change de matelas.
-  const phrasePrixDite = messages.some((m) =>
-    m.parts.some(
-      (p) =>
-        p.type === "tool-presenter_deballe" &&
-        ((p as { output?: { messages?: { n: number }[] } }).output?.messages ?? []).some((x) => x.n === N_PHRASE_PRIX)
-    )
-  );
+  const projet = etatAffiche.safeParse(corps.projet);
+
+  // Tenir sur la durée (test du 19/12/2026) : les règles « répondre d'abord » sont rappelées à la fin du contexte,
+  // dans le dernier message du client, à chaque tour (et l'état du mode projet s'il est en cours).
+  const modeles = await convertToModelMessages(messages);
+  const dernier = modeles.findLastIndex((m) => m.role === "user");
+  if (dernier >= 0) {
+    const m = modeles[dernier];
+    const rappel = [RAPPEL_REGLES, projet.success ? resumeProjet(projet.data) : ""].filter(Boolean).join(" ");
+    const contenu = typeof m.content === "string" ? [{ type: "text" as const, text: m.content }] : m.content;
+    modeles[dernier] = { ...m, content: [...contenu, { type: "text" as const, text: `<rappel_du_site>${rappel}</rappel_du_site>` }] } as typeof m;
+  }
 
   const result = streamText({
     model: MODELE,
-    instructions: ANNE_PROMPT + (INVITATION_CONJOINT ? CONSIGNES_INVITATION_CONJOINT : "") + CONSIGNE_PRESENTATION[presentation],
-    messages: await convertToModelMessages(messages),
+    instructions:
+      ANNE_PROMPT + (INVITATION_CONJOINT ? CONSIGNES_INVITATION_CONJOINT : "") + consignesBudget() + CONSIGNE_PRESENTATION[presentation],
+    messages: modeles,
     // Anne s'arrête dès qu'elle a posé sa question : le client répond en cliquant.
     // Elle s'arrête aussi après une présentation : le client répond avec les boutons de la présentation.
     stopWhen: [isStepCount(8), hasToolCall("poser_question"), hasToolCall("presenter_recommandation"), hasToolCall("presenter_deballe")],
@@ -184,8 +197,11 @@ export async function POST(req: Request) {
         inputSchema: z.object({
           dimension: z.string(),
           produitRef: refMatelas.describe("Le choix d'Anne"),
-          monteeRef: refMatelas.optional().describe("La montée en gamme"),
-          zones: z.object({ produit: z.number().int(), montee: z.number().int().optional() }).describe("Nombre de zones de confort (catalogue)"),
+          monteeRef: refMatelas.optional().describe("La montée en gamme (« Si vous voulez vous faire plaisir »)"),
+          moinsCherRef: refMatelas.optional().describe("Le même confort, moins cher"),
+          zones: z
+            .object({ produit: z.number().int(), montee: z.number().int().optional(), moinsCher: z.number().int().optional() })
+            .describe("Nombre de zones de confort (catalogue)"),
           resumeReponses: z.string().describe("3 à 4 mots-clés des réponses du client, ex. « chaleur, à deux, confort équilibré »"),
           label: z.object({ produit: z.string().optional(), montee: z.string().optional() }).describe("Label, ex. « Origine France Garantie », seulement s'il existe"),
           textes: z.object({
@@ -195,24 +211,30 @@ export async function POST(req: Request) {
             teasing: z
               .string()
               .describe("Le teasing, 50 mots max : tu décris le matelas SANS le montrer, sans son nom, sans prix ; chaque caractéristique reprend le problème du client (ex. « Celui que j'ai choisi pour vous garde votre dos droit, avec une zone bassin renforcée. Ses ressorts laissent circuler l'air : vous qui avez chaud, vous le sentirez. »). Capitonnage seulement si le modèle est capitonné."),
-            reassurance: z.string().describe("M6 : une phrase courte qui introduit la tranquillité (100 nuits, c'est toi qui t'occupes de l'échange)"),
-            montee: z.string().optional().describe("M7 : UNE ligne sur le modèle « le même confort, en plus… », ex. « Le même soutien très ferme, en plus épais (32 cm), 7 zones, capitonné à la main ». Jamais « le meilleur »."),
+            pourquoi: z
+              .array(z.object({ vousAvezDit: z.string().describe("Les mots du client, ex. « J'ai trop chaud la nuit »"), benefice: z.string().describe("Ce que le matelas lui apporte, une phrase") }))
+              .min(1)
+              .max(3)
+              .describe("« Pourquoi lui, pour vous » sur la fiche révélée : trois lignes, chacune partant d'une VRAIE réponse du client"),
+            montee: z.string().optional().describe("UNE ligne sur la montée en gamme, ex. « tout le confort du Bassinot, en plus épais (33 cm), avec 7 zones au lieu de 3 et le label Origine France Garantie ». Jamais « le meilleur »."),
+            moinsCher: z.string().optional().describe("UNE ligne sur le moins cher, ex. « le même accueil équilibré, un peu moins épais (26 cm), sans capitonnage »"),
           }),
         }),
         execute: async (e): Promise<Deballe | { ok: false; note: string }> => {
           const produit = vueParRef(e.produitRef, e.dimension);
           if (!produit) return { ok: false, note: "Produit introuvable." };
           const montee = e.monteeRef ? (vueParRef(e.monteeRef, e.dimension) ?? undefined) : undefined;
+          const moinsCherVu = e.moinsCherRef ? (vueParRef(e.moinsCherRef, e.dimension) ?? undefined) : undefined;
+          // « Le même confort, moins cher » doit l'être vraiment.
+          const moinsCher =
+            moinsCherVu && moinsCherVu.prix !== null && produit.prix !== null && moinsCherVu.prix < produit.prix ? moinsCherVu : undefined;
           const t = e.textes;
           const epeda = produit.marque.toLowerCase() === "epeda";
           // Le capitonnage vient du catalogue, pas du modèle (règle du 18/12/2026).
           const capitonneMain = { produit: produit.capitonne, montee: montee?.capitonne };
-          // La phrase sur le prix, une seule fois par conversation, juste après la carte révélée (montants du catalogue).
-          const phrasePrix =
-            !phrasePrixDite && produit.prix !== null && produit.prixConseille
-              ? `J'ai négocié nos prix directement avec les fabricants. Pour vous, ce sera ${euros(produit.prix)}, au lieu des ${euros(produit.prixConseille)} conseillés par ${produit.marque}.`
-              : null;
-          const reassurance = epeda && ["matelas", "pack", "sommier"].includes(produit.categorie);
+          // Après la révélation (19/12/2026, 1 h 25) : ni phrase sur le prix (elle vient juste avant le paiement),
+          // ni 100 nuits (le bloc de réassurance vient juste avant le paiement). La fiche, puis l'éventail.
+          const voisins = !!(montee || moinsCher);
           const messages = [
             { n: 1, titre: "L'analyse", texte: t.analyse, visuel: "aucun" as const },
             ...(epeda
@@ -224,16 +246,13 @@ export async function POST(req: Request) {
             { n: 4, titre: "La technologie", texte: "Voici comment est fait un matelas à ressorts ensachés.", visuel: "coupe" as const },
             { n: 41, titre: "Le teasing", texte: t.teasing, visuel: "aucun" as const, pause: "decouvrir" as const },
             { n: 42, titre: "La révélation", texte: "Le voici.", visuel: "revelation" as const },
-            ...(phrasePrix ? [{ n: N_PHRASE_PRIX, titre: "Le prix d'Anne", texte: phrasePrix, visuel: "aucun" as const }] : []),
-            { n: 6, titre: "La réassurance", texte: t.reassurance, visuel: reassurance ? ("reassurance" as const) : ("aucun" as const) },
-            ...(montee
-              ? [{ n: 7, titre: "La montée en gamme", texte: `Le ${produit.nom} est le bon choix pour vous : il répond à tout ce que vous m'avez dit.`, visuel: "montee" as const }]
-              : []),
             {
-              n: 8,
+              n: 44,
               titre: "Le choix",
-              texte: montee ? "Les deux vous iront. Lequel vous ressemble ?" : `Le ${produit.nom} vous ressemble ?`,
-              visuel: "choix" as const,
+              texte: voisins
+                ? `Le ${produit.nom} reste mon conseil. Si vous voulez comparer, je vous montre ses deux voisins.`
+                : `Le ${produit.nom} reste mon conseil.`,
+              visuel: "eventail" as const,
             },
           ];
           return {
@@ -241,10 +260,13 @@ export async function POST(req: Request) {
             dimension: e.dimension,
             produit,
             montee,
+            moinsCher,
+            pourquoi: t.pourquoi,
             zones: e.zones,
             capitonneMain: { produit: capitonneMain.produit, montee: capitonneMain.montee },
             label: e.label,
             differences: t.montee,
+            differencesMoinsCher: t.moinsCher,
             resumeReponses: e.resumeReponses,
             messages,
           };
@@ -273,6 +295,12 @@ export async function POST(req: Request) {
           }),
           }
         : {}),
+      verifier_alignement: tool({
+        description:
+          "Le client a vu le même produit moins cher ailleurs : vérifie si tu peux t'aligner toi-même. Donner la référence, la dimension et le prix TTC vu (livraison comprise s'il l'a donné).",
+        inputSchema: z.object({ ref: z.string(), dimension: z.string(), prixVu: z.number() }),
+        execute: async ({ ref, dimension, prixVu }) => alignement(ref, dimension, prixVu),
+      }),
       services_livraison: tool({
         description:
           "Calcule le prix de la livraison avec installation dans la chambre et reprise de l'ancienne literie, d'après les pièces du lit (matelas, sommiers, tête de lit). Donner les lignes du projet. Pour une chambre supplémentaire commandée le même jour, donner aussi piecesDejaCommandees.",

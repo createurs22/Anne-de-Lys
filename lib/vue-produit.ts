@@ -37,3 +37,10 @@ export const dimensionLisible = (d?: string | null) => (d ? d.replace(/x/g, " ×
 
 export const euros = (n: number) =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+
+// L'article devant le nom d'un modèle (« la Calliste », « le Bassinot »). Masculin par défaut.
+const FEMININS = ["Calliste", "Marquette", "Cassiopée", "Astrée"];
+export function avecArticle(nom: string) {
+  if (FEMININS.includes(nom)) return /^[AEIOUÉ]/.test(nom) ? `l'${nom}` : `la ${nom}`;
+  return /^[AEIOUÉ]/.test(nom) ? `l'${nom}` : `le ${nom}`;
+}

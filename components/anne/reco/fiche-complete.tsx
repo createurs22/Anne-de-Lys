@@ -11,6 +11,31 @@ import { PrixAnne } from "@/components/anne/prix-anne";
 
 const ONGLETS = ["En coupe", "Fiche technique", "Garanties"] as const;
 
+// Lignes de la fiche technique (catalogue), partagées avec la fiche révélée de la déballe.
+export function lignesFiche(produit: VueProduit) {
+  return [
+    ["Confort", produit.confort],
+    ["Épaisseur", produit.epaisseurCm ? `${produit.epaisseurCm} cm` : null],
+    ["Dimension", produit.dimension ? `${dimensionLisible(produit.dimension)} cm` : null],
+    ["Collection", `${produit.marque} ${produit.collection}`],
+    ["Fabrication", produit.fabriqueEnFrance ? "France" : null],
+    ["Description", produit.description],
+  ].filter((x): x is [string, string] => !!x[1]);
+}
+
+export function FicheTechnique({ produit }: { produit: VueProduit }) {
+  return (
+    <dl className="divide-y divide-linen rounded-2xl border border-linen bg-white px-4">
+      {lignesFiche(produit).map(([k, v]) => (
+        <div key={k} className="flex justify-between gap-6 py-3 text-sm">
+          <dt className="text-graphite">{k}</dt>
+          <dd className="text-right text-navy">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function FicheComplete({
   produit,
   points = [],
@@ -29,14 +54,6 @@ export function FicheComplete({
     return () => document.removeEventListener("keydown", echap);
   }, [onFermer]);
 
-  const fiche = [
-    ["Confort", produit.confort],
-    ["Épaisseur", produit.epaisseurCm ? `${produit.epaisseurCm} cm` : null],
-    ["Dimension", produit.dimension ? `${dimensionLisible(produit.dimension)} cm` : null],
-    ["Collection", `${produit.marque} ${produit.collection}`],
-    ["Fabrication", produit.fabriqueEnFrance ? "France" : null],
-    ["Description", produit.description],
-  ].filter((x): x is [string, string] => !!x[1]);
   const epeda = produit.marque.toLowerCase() === "epeda";
 
   return (
@@ -90,14 +107,7 @@ export function FicheComplete({
             </div>
           )}
           {onglet === "Fiche technique" && (
-            <dl className="divide-y divide-linen rounded-2xl border border-linen bg-white px-4">
-              {fiche.map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-6 py-3 text-sm">
-                  <dt className="text-graphite">{k}</dt>
-                  <dd className="text-right text-navy">{v}</dd>
-                </div>
-              ))}
-            </dl>
+            <FicheTechnique produit={produit} />
           )}
           {onglet === "Garanties" && (
             <div className="flex flex-col gap-3 text-[15px] text-navy">

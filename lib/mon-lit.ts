@@ -43,7 +43,11 @@ export const etatMonLit = z.object({
 
 // Ce que le site affiche et garde : les lignes portent en plus le prix conseillé par la marque,
 // ajouté côté serveur depuis le catalogue (Anne ne le remplit pas).
-export const ligneAffichee = ligneMonLit.extend({ prixConseille: z.number().nullable().optional() });
+export const ligneAffichee = ligneMonLit.extend({
+  prixConseille: z.number().nullable().optional(),
+  offertAuLieuDe: z.number().optional(), // cadeau : affiché « Offert · au lieu de 84 € »
+  envoi: z.number().int().optional(), // 1 = envoyé avant le lit (protège-matelas offert)
+});
 export const etatAffiche = etatMonLit.extend({ lignes: z.array(ligneAffichee) });
 
 export type EtatMonLit = z.infer<typeof etatAffiche>;
@@ -55,11 +59,12 @@ export type LigneMonLit = z.infer<typeof ligneAffichee>;
 // Les services (livraison, installation) ne sont pas des pistes.
 export const estPiste = (l: LigneMonLit) => l.categorie !== "service" && !l.choisi;
 
-// Total des prix conseillés, seulement si chaque produit payant du lit en a un (sinon pas de référence).
+// Total au prix conseillé : prix conseillé des produits au prix d'Anne, prix payé pour les autres (pieds, services).
+// Affiché seulement si au moins un produit du lit a un prix conseillé.
 export function totalConseilleMonLit(etat?: EtatMonLit) {
-  const lignes = (etat?.lignes ?? []).filter((l) => !estPiste(l) && l.categorie !== "service" && l.prixUnitaire > 0);
-  if (!lignes.length || lignes.some((l) => !l.prixConseille)) return null;
-  return lignes.reduce((s, l) => s + (l.prixConseille ?? 0) * (l.quantite ?? 1), 0);
+  const lignes = (etat?.lignes ?? []).filter((l) => !estPiste(l));
+  if (!lignes.some((l) => l.prixConseille)) return null;
+  return lignes.reduce((s, l) => s + (l.prixConseille ?? l.prixUnitaire) * (l.quantite ?? 1), 0);
 }
 
 export function totalMonLit(etat?: EtatMonLit) {

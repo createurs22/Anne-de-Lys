@@ -15,13 +15,14 @@ export type Recommandation = {
   phraseMonteeGamme?: string;
 };
 
-export type Visuel = "aucun" | "hotels" | "zones" | "coupe" | "revelation" | "produit" | "reassurance" | "preuves" | "montee" | "choix";
+export type Visuel = "aucun" | "hotels" | "zones" | "coupe" | "revelation" | "produit" | "reassurance" | "preuves" | "montee" | "choix" | "eventail";
 
 // Rythme de la déballe (décisions d'Alex du 18-19/12/2026) : c'est le client qui fait avancer,
 // avec trois pauses au plus, chacune avec un seul bouton.
 //   « voir »      : après la marque, « Voir comment il est fait »
 //   « decouvrir » : après le teasing, « Découvrir mon matelas »
-//   la troisième pause est le choix en touchant une carte (visuel « choix »).
+//   la révélation ouvre la fiche complète : rien n'arrive tant que le client n'a pas atteint le bas de la fiche ;
+//   la troisième pause est le choix dans l'éventail (visuel « eventail », 19/12/2026).
 export type Pause = "voir" | "decouvrir";
 
 export type MessageDeballe = { n: number; titre: string; texte: string; visuel: Visuel; pause?: Pause };
@@ -31,10 +32,13 @@ export type Deballe = {
   dimension: string;
   produit: VueProduit;
   montee?: VueProduit;
-  zones: { produit: number; montee?: number };
+  moinsCher?: VueProduit; // « Le même confort, moins cher » (éventail)
+  pourquoi?: Raison[]; // « Pourquoi lui, pour vous » : « Vous avez dit « … » » → ce que le matelas apporte
+  zones: { produit: number; montee?: number; moinsCher?: number };
   capitonneMain: { produit: boolean; montee?: boolean };
   label: { produit?: string; montee?: string };
   differences?: string; // une ligne : ce que la montée en gamme apporte de plus
+  differencesMoinsCher?: string; // une ligne : ce que le moins cher garde, et ce qu'il n'a pas
   resumeReponses?: string; // sous « Découvrir mon matelas » : « chaleur, à deux, confort équilibré »
   messages: MessageDeballe[];
 };

@@ -78,7 +78,10 @@ function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
       .catch(() => null);
   }, [ouvert, vue, ouvrable, ligne.ref, ligne.dimension]);
 
-  const prix = ligne.prixUnitaire === 0 ? "Offert" : euros(ligne.prixUnitaire * (ligne.quantite ?? 1));
+  const prix =
+    ligne.prixUnitaire === 0
+      ? `${ligne.categorie === "service" ? "Offerte" : "Offert"}${ligne.offertAuLieuDe ? ` · au lieu de ${euros(ligne.offertAuLieuDe)}` : ""}`
+      : euros(ligne.prixUnitaire * (ligne.quantite ?? 1));
   const contenu = (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
