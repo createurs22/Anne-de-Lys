@@ -4,7 +4,7 @@
 // complet », planche C). Le texte de la carte est construit à partir du profil enregistré, jamais écrit librement
 // par le modèle, pour qu'il ne trahisse jamais une réponse.
 import { ArrowRight } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { EtatMonLit } from "@/lib/mon-lit";
 import { dimensionLisible } from "@/lib/vue-produit";
@@ -151,13 +151,40 @@ export function DernierMot({
   );
 }
 
-// « Je cherche votre lit. », sous un petit filet or, juste après « C'est tout, montrez-moi ».
-export function JeCherche() {
+// « Je cherche votre lit » (19/12/2026) : le texte s'écrit lettre à lettre (55 ms), puis trois points or respirent
+// trois fois. Variante B (un filet or qui se trace, puis les mots du client) prévue derrière un réglage, éteinte.
+export const VARIANTE_RECHERCHE: "A" | "B" = "A";
+const PHRASE = "Je cherche votre lit";
+
+export function JeCherche({ motsClient }: { motsClient?: string }) {
+  const [sansAnim] = useState(() => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  const [n, setN] = useState(sansAnim ? PHRASE.length : 0);
+  useEffect(() => {
+    if (sansAnim) return;
+    const t = setInterval(() => setN((x) => (x >= PHRASE.length ? (clearInterval(t), x) : x + 1)), 55);
+    return () => clearInterval(t);
+  }, [sansAnim]);
+  if (VARIANTE_RECHERCHE === "B")
+    return (
+      <div className="adl-entree my-4 flex flex-col items-center gap-3" role="status">
+        <span aria-hidden className="adl-trace-filet h-px w-24 bg-gold" />
+        {motsClient && <p className="text-center text-sm text-graphite">{motsClient}</p>}
+      </div>
+    );
+  const ecrit = PHRASE.slice(0, n);
   return (
-    <div className="adl-entree my-4 flex flex-col items-center gap-3" role="status">
+    <div className={sansAnim ? "adl-entree my-4 flex flex-col items-center gap-3" : "my-4 flex flex-col items-center gap-3"} role="status" aria-label="Je cherche votre lit">
       <span aria-hidden className="h-px w-10 bg-gold" />
-      <p className="font-serif text-[28px] leading-none text-navy">
-        Je cherche <i>votre lit</i>.
+      <p aria-hidden className="min-h-[28px] font-serif text-[28px] leading-none text-navy">
+        {ecrit.slice(0, 11)}
+        <i>{ecrit.slice(11)}</i>
+        {n >= PHRASE.length && (
+          <span className="ml-1 inline-flex gap-1 align-middle">
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="adl-point inline-block size-1.5 rounded-full bg-gold" style={{ animationDelay: `${i * 160}ms` }} />
+            ))}
+          </span>
+        )}
       </p>
     </div>
   );

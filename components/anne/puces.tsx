@@ -7,6 +7,10 @@ import { cn } from "@/lib/utils";
 
 export type Puce = { libelle: string; detail?: string };
 
+// Après la première réponse sur le problème, une seule fois (psychologue, 19/12/2026). Texte pesé : ne pas reformuler.
+export const REASSURANCE_EN_LIGNE =
+  "Choisir un lit sans l'essayer, ça inquiète, c'est normal. C'est pour ça que je pose ces questions : et après votre commande, je reste là.";
+
 export function Puces({
   question,
   reponses,
@@ -15,8 +19,12 @@ export function Puces({
   onChoisir,
   onPreciser,
   libellePreciser = "Autre chose ? Précisez-le à Anne",
+  reaction,
+  rassurer,
 }: {
   question?: string;
+  reaction?: string; // Anne réagit à la réponse précédente : même bulle, au-dessus de la question (variante A)
+  rassurer?: boolean; // la réassurance sur le choix en ligne, une fois, dans sa propre bulle à filet or
   reponses: Puce[];
   active: boolean;
   choisie?: string;
@@ -27,10 +35,21 @@ export function Puces({
   const liste = reponses.filter((r) => r?.libelle).slice(0, 5);
   return (
     <div className="my-1">
-      {question && (
-        <p className="rounded-[20px] rounded-tl-md border border-linen bg-white px-4 py-3 text-[15px] leading-relaxed text-navy">
-          {question}
+      {reaction && rassurer && (
+        <p className="mb-2 rounded-[20px] rounded-tl-md border border-linen bg-white px-4 py-3 text-[15px] leading-relaxed text-navy">
+          {reaction}
         </p>
+      )}
+      {rassurer && (
+        <p className="mb-2 rounded-[20px] rounded-tl-md border border-gold bg-white px-4 py-3 text-[15px] leading-relaxed text-navy">
+          {REASSURANCE_EN_LIGNE}
+        </p>
+      )}
+      {question && (
+        <div className="rounded-[20px] rounded-tl-md border border-linen bg-white px-4 py-3 text-[15px] leading-relaxed text-navy">
+          {reaction && !rassurer && <p>{reaction}</p>}
+          <p className={reaction && !rassurer ? "mt-1 font-medium" : reaction ? "font-medium" : ""}>{question}</p>
+        </div>
       )}
       <div className={cn("grid gap-2 sm:grid-cols-2", question && "mt-2")}>
         {liste.map((r, i) => {

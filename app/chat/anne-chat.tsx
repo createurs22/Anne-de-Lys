@@ -21,6 +21,7 @@ import { DeballeAnne } from "@/components/anne/deballe/deballe";
 import { type VueProduit } from "@/lib/vue-produit";
 import { PresentationRecommandation } from "@/components/anne/reco/recommandation";
 import { ModeProjet } from "@/components/anne/projet/mode-projet";
+import { SelecteurConfort } from "@/components/anne/selecteur-confort";
 import { DernierMot, JeCherche, MONTREZ_MOI, type CleResume } from "@/components/anne/dernier-mot";
 import { AvantPaiement } from "@/components/anne/projet/avant-paiement";
 import { etatProjet, prixInstallation, type Compo, type OptionsProjet } from "@/lib/projet";
@@ -382,6 +383,12 @@ function ChatAnne({
     return suivant.parts.map((p) => (p.type === "text" ? p.text : "")).join("").trim();
   };
 
+  // La réassurance sur le choix en ligne : une seule fois par conversation, même si Anne la redemande.
+  const premiereReassurance = (idx: number) =>
+    !messages
+      .slice(0, idx)
+      .some((m) => m.parts.some((pt) => pt.type === "tool-poser_question" && (pt as { input?: { rassurer?: boolean } }).input?.rassurer));
+
   // « C'est tout, montrez-moi » : « Je cherche votre lit. » jusqu'à la présentation.
   const dernierClient = messages.findLast((m) => m.role === "user");
   const chercheLeLit =
@@ -496,12 +503,27 @@ function ChatAnne({
                           return (
                             <Puces
                               key={i}
+                              reaction={(q as { reaction?: string }).reaction}
+                              rassurer={(q as { rassurer?: boolean }).rassurer && premiereReassurance(idx)}
                               question={q.question}
                               reponses={(q.reponses ?? []).filter((r): r is Puce => !!r?.libelle)}
                               active={derniere && !occupe}
                               choisie={reponseApres(idx)}
                               onChoisir={envoyer}
                               onPreciser={preciser}
+                            />
+                          );
+                        }
+                        if (p.type === "tool-choisir_confort") {
+                          const cf = (p as { input?: { proposition?: number; sensations?: number[] } }).input;
+                          if (!cf?.proposition) return null;
+                          return (
+                            <SelecteurConfort
+                              key={i}
+                              proposition={cf.proposition}
+                              sensations={(cf.sensations ?? [cf.proposition]).filter((n) => n >= 1 && n <= 7)}
+                              active={idx === messages.length - 1 && !occupe}
+                              onValider={envoyer}
                             />
                           );
                         }

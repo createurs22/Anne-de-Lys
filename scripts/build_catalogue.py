@@ -107,6 +107,14 @@ EPAISSEUR_CATALOGUE = {"Macassar": 31, "Gaya": 31, "Chaillot": 29, "Bassinot": 2
 for p in produits.values():
     if p["categorie"] in ("matelas", "pack") and p["nom"] in EPAISSEUR_CATALOGUE:
         p["epaisseurCm"] = EPAISSEUR_CATALOGUE[p["nom"]]
+        if p.get("description"):  # la hauteur écrite dans la description suit la même décision
+            p["description"] = re.sub(r"Hauteur \d+ cm", f"Hauteur {p['epaisseurCm']} cm", p["description"])
+# Têtes de lit : Douceur et Carré Chic font 6 cm (décision d'Alex du 19/12/2026, 18 h 07).
+for p in produits.values():
+    if p["categorie"] == "tete_de_lit" and p["nom"] in ("Douceur", "Carré Chic"):
+        p["epaisseurCm"] = 6
+        if p.get("description"):
+            p["description"] = re.sub(r"Epaisseur\s*:\s*[\d.,]+\s*cm", "Epaisseur : 6 cm", p["description"])
 
 res = sorted(produits.values(), key=lambda p: (p["categorie"], p["collection"], p["nom"]))
 

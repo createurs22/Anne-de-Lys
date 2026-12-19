@@ -79,7 +79,7 @@ export async function POST(req: Request) {
     messages: modeles,
     // Anne s'arrête dès qu'elle a posé sa question : le client répond en cliquant.
     // Elle s'arrête aussi après une présentation : le client répond avec les boutons de la présentation.
-    stopWhen: [isStepCount(8), hasToolCall("poser_question"), hasToolCall("resumer_profil"), hasToolCall("presenter_recommandation"), hasToolCall("presenter_deballe")],
+    stopWhen: [isStepCount(8), hasToolCall("poser_question"), hasToolCall("choisir_confort"), hasToolCall("resumer_profil"), hasToolCall("presenter_recommandation"), hasToolCall("presenter_deballe")],
     tools: {
       rechercher_produits: tool({
         description:
@@ -148,6 +148,14 @@ export async function POST(req: Request) {
         description:
           "Pose UNE question au client avec des réponses toutes prêtes, affichées en boutons cliquables. À utiliser pour chaque question. Une seule information par question. Appeler en dernier : la conversation s'arrête jusqu'à la réponse du client.",
         inputSchema: z.object({
+          reaction: z
+            .string()
+            .optional()
+            .describe("Ta réaction courte (15 mots au plus) à la réponse précédente du client, avec ses mots : affichée dans la même bulle, au-dessus de la question"),
+          rassurer: z
+            .boolean()
+            .optional()
+            .describe("true UNE seule fois par conversation, juste après la première réponse du client sur son problème : le site affiche la réassurance sur le choix en ligne"),
           question: z.string().describe("Une seule question, courte (15 mots max), sur une seule information"),
           reponses: z
             .array(
@@ -249,9 +257,15 @@ export async function POST(req: Request) {
               : t.marque
                 ? [{ n: 2, titre: "La marque", texte: t.marque, visuel: "aucun" as const, pause: "voir" as const }]
                 : []),
-            { n: 3, titre: "La pédagogie", texte: t.pedagogie, visuel: "zones" as const },
-            { n: 4, titre: "La technologie", texte: "Voici comment est fait un matelas à ressorts ensachés.", visuel: "coupe" as const },
-            { n: 41, titre: "Le teasing", texte: t.teasing, visuel: "aucun" as const, pause: "decouvrir" as const },
+            // Après les zones, Anne attend le client (« Continuer ») ; la coupe quitte la déballe pour la fiche (19/12/2026, 18 h).
+            { n: 3, titre: "La pédagogie", texte: t.pedagogie, visuel: "zones" as const, pause: "continuer" as const },
+            {
+              n: 41,
+              titre: "Le teasing",
+              texte: `${t.teasing.trim().replace(/\s*Touchez ci-dessous pour le découvrir\.?$/i, "")} Touchez ci-dessous pour le découvrir.`,
+              visuel: "aucun" as const,
+              pause: "decouvrir" as const,
+            },
             { n: 42, titre: "La révélation", texte: "Le voici.", visuel: "revelation" as const },
             {
               n: 44,
@@ -285,6 +299,15 @@ export async function POST(req: Request) {
             messages,
           };
         },
+      }),
+      choisir_confort: tool({
+        description:
+          "Le client ne sait pas quel confort il aime : après l'avoir aidé avec ses repères, propose 3 sensations de l'échelle des conforts et ta proposition. Le site affiche le sélecteur des conforts ; le client valide (« C'est ça ») ou fait glisser. Appeler en dernier.",
+        inputSchema: z.object({
+          proposition: z.number().int().min(1).max(7).describe("La position que tu proposes sur l'échelle de 1 (très ferme) à 7 (ultra-moelleux)"),
+          sensations: z.array(z.number().int().min(1).max(7)).min(2).max(3).describe("Les 2 ou 3 positions que tu as décrites au client"),
+        }),
+        execute: async () => ({ ok: true, note: "Sélecteur affiché. Attends le choix du client." }),
       }),
       resumer_profil: tool({
         description:

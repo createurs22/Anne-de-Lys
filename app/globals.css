@@ -126,3 +126,23 @@
 
 /* Chiffres alignés en Cormorant (prix, garanties) : les chiffres elzéviriens se lisent mal (« 1 » comme « I »). */
 .font-serif { font-variant-numeric: lining-nums; }
+
+/* Fondu court (200 ms) : le sélecteur des conforts, les changements de texte. */
+@keyframes adl-fondu-court { from { opacity: 0; } }
+.adl-fondu-court { animation: adl-fondu-court 200ms ease-out both; }
+
+/* « Découvrir mon matelas » (19/12/2026) : l'anneau or respire deux fois, le texte se souligne, la flèche avance. */
+@keyframes adl-respire { 0%, 100% { box-shadow: 0 0 0 0 rgba(201, 165, 90, 0); } 50% { box-shadow: 0 0 0 4px rgba(201, 165, 90, 0.45); } }
+@keyframes adl-trait { from { transform: scaleX(0); } }
+@keyframes adl-fleche { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+.adl-anneau { animation: adl-respire 1600ms ease-in-out 600ms 2 both; }
+.adl-souligne { position: relative; }
+.adl-souligne::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: #C9A55A; transform-origin: left; animation: adl-trait 700ms ease-out 900ms both; }
+.adl-fleche { animation: adl-fleche 800ms ease-in-out 1200ms 2; }
+@media (prefers-reduced-motion: reduce) { .adl-anneau, .adl-souligne::after, .adl-fleche { animation: none; } }
+
+/* « Je cherche votre lit » : trois points or qui respirent trois fois. */
+@keyframes adl-point { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+.adl-point { animation: adl-point 700ms ease-in-out 3 both; }
+@media (prefers-reduced-motion: reduce) { .adl-point { animation: none; opacity: 1; } }
+.adl-trace-filet { transform-origin: left; animation: adl-trait 900ms ease-out both; }

@@ -23,7 +23,7 @@ export type Visuel = "aucun" | "hotels" | "zones" | "coupe" | "revelation" | "pr
 //   « decouvrir » : après le teasing, « Découvrir mon matelas »
 //   la révélation ouvre la fiche complète : rien n'arrive tant que le client n'a pas atteint le bas de la fiche ;
 //   la troisième pause est le choix dans l'éventail (visuel « eventail », 19/12/2026).
-export type Pause = "voir" | "decouvrir";
+export type Pause = "voir" | "continuer" | "decouvrir";
 
 export type MessageDeballe = { n: number; titre: string; texte: string; visuel: Visuel; pause?: Pause };
 

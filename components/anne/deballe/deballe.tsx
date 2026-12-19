@@ -22,7 +22,10 @@ const mots = (t: string) => t.trim().split(/\s+/).length;
 // Rythme (DA, 18/12/2026 au soir) : « Anne écrit… » 0,9 s (1,2 s au-delà de 35 mots) ;
 // lecture 1,5 s + 20 ms par mot, plafonnée à 2,5 s ; un visuel ajoute 0,6 s d'arrivée et 1 s de regard.
 const ecrit = (m: MessageDeballe) => (mots(m.texte) > 35 ? 1200 : 900);
-const attente = (m: MessageDeballe) => Math.min(2500, 1500 + 20 * mots(m.texte)) + (m.visuel === "aucun" ? 0 : 1000);
+// Plus lent (test du 19/12/2026, 18 h : « Pourquoi elle va trop vite ? ») : un message avec un visuel reste au moins
+// 4 s, plus 0,3 s par mot ; sans visuel, 1,5 s + 20 ms par mot, plafonné à 2,5 s.
+const attente = (m: MessageDeballe) =>
+  m.visuel === "aucun" ? Math.min(2500, 1500 + 20 * mots(m.texte)) : 4000 + 300 * mots(m.texte);
 
 // La réassurance : un seul bloc bleu nuit, le seul du parcours (juste avant le paiement depuis le 19/12/2026).
 export function Reassurance({ p }: { p: VueProduit }) {
@@ -256,15 +259,19 @@ function BoutonDecouvrir({ resume, onClick }: { resume?: string; onClick: () => 
   return (
     <div className="flex flex-col gap-2">
       <button onClick={onClick} className="w-full rounded-[18px] bg-navy p-1.5 text-left text-ivory">
-        <span className="flex items-center justify-between gap-4 rounded-[13px] border border-gold-light px-5 py-4">
+        {/* L'anneau or respire lentement deux fois, « mon matelas » se souligne, la flèche avance : deux fois, et c'est tout */}
+        <span className="adl-anneau flex items-center justify-between gap-4 rounded-[13px] border border-gold-light px-5 py-4">
           <span className="flex flex-col gap-1">
             <span className="text-[11px] font-medium tracking-[0.18em] text-gold-light">CHOISI POUR VOUS</span>
             <span className="font-serif text-[28px] leading-tight">
-              Découvrir <i>mon</i> matelas
+              Découvrir{" "}
+              <span className="adl-souligne">
+                <i>mon</i> matelas
+              </span>
             </span>
           </span>
           <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-full border border-gold-light text-gold-light">
-            <ArrowRight className="size-5" />
+            <ArrowRight className="adl-fleche size-5" />
           </span>
         </span>
       </button>
@@ -307,7 +314,10 @@ export function DeballeAnne({
   const total = d.messages.length;
   const [vus, setVus] = useState(enDirect ? 1 : total); // messages affichés
   const [phase, setPhase] = useState<"ecrit" | "texte" | "visuel">(enDirect ? "ecrit" : "visuel");
-  const [pausesPassees, setPausesPassees] = useState<Set<string>>(() => new Set(enDirect ? [] : ["voir", "decouvrir"]));
+  const [pausesPassees, setPausesPassees] = useState<Set<string>>(() => new Set(enDirect ? [] : ["voir", "continuer", "decouvrir"]));
+  // Le client remonte pour relire : la présentation s'arrête, plus aucun défilement automatique ; « Reprendre ↓ ».
+  const [relit, setRelit] = useState(false);
+  const enAttente = enPause || relit;
   const [basAtteint, setBasAtteint] = useState(!enDirect); // le client a fait défiler jusqu'au bas de la fiche révélée
   const [fiche, setFiche] = useState<VueProduit | null>(null);
   const [choisi, setChoisi] = useState<string | null>(null);
@@ -327,13 +337,31 @@ export function DeballeAnne({
   // Suit la présentation à l'écran tant que le client ne l'a pas interrompue. Sur la fiche révélée, on s'arrête
   // en haut de la fiche : c'est le client qui la fait défiler.
   useEffect(() => {
-    if (!enDirect || enPause) return;
+    if (!enDirect || enAttente) return;
     if (regard) revelationRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     else finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [vus, phase, pause, enDirect, enPause, regard]);
+    // Le bouton « Découvrir mon matelas » monte dans l'écran (défilement doux).
+  }, [vus, phase, pause, enDirect, enAttente, regard]);
+
+  // Détecte le client qui remonte : sa zone de défilement recule de plus de 60 px.
+  useEffect(() => {
+    if (!enDirect || fini) return;
+    let el: HTMLElement | null = finRef.current?.parentElement ?? null;
+    while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
+    const cible: HTMLElement | Window = el ?? window;
+    const lire = () => (el ? el.scrollTop : window.scrollY);
+    let dernier = lire();
+    const surDefilement = () => {
+      const y = lire();
+      if (y < dernier - 60) setRelit(true);
+      if (y > dernier) dernier = y;
+    };
+    cible.addEventListener("scroll", surDefilement, { passive: true });
+    return () => cible.removeEventListener("scroll", surDefilement);
+  }, [enDirect, fini]);
 
   useEffect(() => {
-    if (!courant || enPause || pause || regard) return;
+    if (!courant || enAttente || pause || regard) return;
     if (phase === "ecrit") {
       const t = setTimeout(() => setPhase("texte"), ecrit(courant));
       return () => clearTimeout(t);
@@ -351,7 +379,7 @@ export function DeballeAnne({
       courant.visuel === "revelation" ? 1200 : attente(courant)
     );
     return () => clearTimeout(t);
-  }, [courant, phase, vus, total, enPause, pause, regard]);
+  }, [courant, phase, vus, total, enAttente, pause, regard]);
 
   const avancer = (p: string) => setPausesPassees((s) => new Set(s).add(p));
   // Le bas de la fiche ne compte qu'une fois le lever de rideau joué (2 s), pour une fiche qui tient dans l'écran.
@@ -456,9 +484,29 @@ export function DeballeAnne({
           </Bouton>
         </div>
       )}
+      {pause === "continuer" && (
+        <div className="adl-entree pl-12">
+          <Bouton plein onClick={() => avancer("continuer")}>
+            Continuer
+          </Bouton>
+        </div>
+      )}
       {pause === "decouvrir" && (
         <div className="adl-entree pl-12">
           <BoutonDecouvrir resume={d.resumeReponses} onClick={() => avancer("decouvrir")} />
+        </div>
+      )}
+      {relit && !fini && (
+        <div className="sticky bottom-3 z-20 flex justify-center">
+          <button
+            onClick={() => {
+              setRelit(false);
+              finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+            }}
+            className="min-h-11 rounded-full border border-linen bg-white px-5 text-sm text-navy shadow-sm"
+          >
+            Reprendre ↓
+          </button>
         </div>
       )}
       <div ref={finRef} />
