@@ -17,9 +17,9 @@ export function AnneCta() {
       <CtaCard
         eyebrow="Votre conseillère literie · IA"
         title="Un bon lit se choisit une fois tous les dix ans."
-        titleAccent="Prenons le temps."
+        titleAccent="Prenons une minute pour bien le faire."
         description="Je vous dirai ce que vous gagnez à dépenser plus. Et aussi quand ça n'en vaut pas la peine."
-        inputPlaceholder="Dites-moi ce qui ne va pas avec votre lit…"
+        inputPlaceholder="Qu'est-ce qui vous amène aujourd'hui ?"
         buttonText="Parler à Anne"
         footnote="Livraison, installation et SAV : je m'occupe de tout."
         imageSrc="/anne-conseil.webp"

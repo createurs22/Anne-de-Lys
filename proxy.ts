@@ -17,7 +17,16 @@ function refuser() {
   });
 }
 
+// Pages ouvertes sans mot de passe : le récapitulatif de « Mon lit » (lecture seule, jeton de 30 jours)
+// et les fichiers statiques dont il a besoin (code du site, photos produits, logos). Rien d'autre.
+const OUVERT = [/^\/mon-lit\/[A-Za-z0-9_-]+$/, /^\/_next\//, /^\/produits\//, /^\/marques\//, /^\/brand\//, /^\/anne-avatar\.png$/, /^\/favicon/];
+
 export function proxy(request: NextRequest) {
+  if (OUVERT.some((re) => re.test(request.nextUrl.pathname))) {
+    const ouvert = NextResponse.next();
+    ouvert.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return ouvert;
+  }
   const attendu = process.env.SITE_MOT_DE_PASSE;
   if (!attendu) return refuser();
 

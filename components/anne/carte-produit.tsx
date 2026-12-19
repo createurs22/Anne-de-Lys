@@ -6,7 +6,8 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { MarqueProduit } from "@/components/anne/marque-produit";
-import { dimensionLisible, euros, type VueProduit } from "@/lib/vue-produit";
+import { dimensionLisible, type VueProduit } from "@/lib/vue-produit";
+import { PrixAnne } from "@/components/anne/prix-anne";
 
 export function PhotoProduit({
   produit,
@@ -65,7 +66,9 @@ export function CarteProduit({
         <MarqueProduit produit={produit} className="mb-1" />
         <p className="font-serif text-[28px] leading-tight text-navy">{produit.nom}</p>
         <p className="text-sm text-graphite">{sousTitreProduit(produit)}</p>
-        {produit.prix !== null && <p className="mt-2 text-lg font-medium text-navy">{euros(produit.prix)}</p>}
+        {produit.prix !== null && (
+          <PrixAnne prix={produit.prix} prixConseille={produit.prixConseille} marque={produit.marque} taille="face" className="mt-2" />
+        )}
         {pourquoi && <p className="mt-2 text-sm leading-snug text-graphite">{pourquoi}</p>}
         {children}
       </div>

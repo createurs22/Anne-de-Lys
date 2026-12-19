@@ -5,13 +5,14 @@
 // 1. L'analyse  2. La révélation  3. Le trio  4. La fiche complète.
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { euros, type VueProduit } from "@/lib/vue-produit";
+import { type VueProduit } from "@/lib/vue-produit";
 import type { Recommandation } from "@/lib/recommandation";
 import { CarteProduit, PhotoProduit, sousTitreProduit } from "@/components/anne/carte-produit";
 import { EchelleConfort } from "@/components/anne/echelle-confort";
 import { Preuves } from "@/components/anne/preuves";
 import { FicheComplete } from "./fiche-complete";
 import { MarqueProduit } from "@/components/anne/marque-produit";
+import { PrixAnne } from "@/components/anne/prix-anne";
 
 const reduit = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -97,7 +98,7 @@ function Revelation({
             {p.categorie === "matelas" ? "Matelas " : ""}
             {sousTitreProduit(p)}
           </p>
-          {p.prix !== null && <p className="mt-2 font-serif text-[32px] leading-none text-navy">{euros(p.prix)}</p>}
+          {p.prix !== null && <PrixAnne prix={p.prix} prixConseille={p.prixConseille} marque={p.marque} taille="carte" className="mt-3" />}
         </div>
 
         <div className="flex flex-col gap-3">

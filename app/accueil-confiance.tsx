@@ -43,7 +43,7 @@ export function QuiEstAnne() {
             </p>
           </div>
           <blockquote className="mt-8 border-l-2 border-gold pl-5 font-serif text-2xl italic leading-snug text-navy">
-            « Dites-moi d&apos;abord ce qui ne va pas avec votre lit. »
+            « Ce serait de l&apos;argent mal dépensé, je préfère vous le dire. »
           </blockquote>
           <p className="mt-6 text-sm text-graphite">
             Anne est une intelligence artificielle. Vous préférez parler à quelqu&apos;un ? Elle vous propose un

@@ -96,3 +96,33 @@
 @media (prefers-reduced-motion: reduce) {
   .adl-entree, .adl-pose, .adl-revelation, .adl-monte, .adl-point { animation: none; }
 }
+
+/* Révélation du matelas : le lever de rideau (prompt CTO du 19/12/2026, section 4).
+   Les styles de base sont l'état final ; les animations partent de l'état initial (fill both).
+   0 à 0,4 s la carte se pose ; 0,4 à 1,8 s le voile s'ouvre ; 1,6 à 2,1 s les textes arrivent à 80 ms d'écart ;
+   2,1 à 4,1 s un trait d'or fait une seule fois le tour, puis le filet reste fermé. */
+@keyframes adl-rideau-pose { from { opacity: 0; transform: translateY(8px); } }
+@keyframes adl-voile-g { from { opacity: 1; transform: translateX(0); } }
+@keyframes adl-voile-d { from { opacity: 1; transform: translateX(0); } }
+@keyframes adl-trace { from { stroke-dashoffset: 0; opacity: 1; } 99% { stroke-dashoffset: -1000; opacity: 1; } to { stroke-dashoffset: -1000; opacity: 0; } }
+@keyframes adl-fondu { from { opacity: 0; } }
+.adl-rideau { animation: adl-rideau-pose 400ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.adl-voile { opacity: 0; }
+.adl-voile-g { transform: translateX(-100%); animation: adl-voile-g 1400ms cubic-bezier(0.65, 0, 0.35, 1) 400ms both; }
+.adl-voile-d { transform: translateX(100%); animation: adl-voile-d 1400ms cubic-bezier(0.65, 0, 0.35, 1) 400ms both; }
+.adl-rideau-texte { animation: adl-entree 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.adl-trace-trait { opacity: 0; animation: adl-trace 2000ms ease-in-out 2100ms both; }
+.adl-filet-ferme { animation: adl-fondu 400ms ease-out 4000ms both; }
+@media (prefers-reduced-motion: reduce) {
+  .adl-rideau { animation: adl-fondu 300ms ease-out both; }
+  .adl-voile, .adl-trace { display: none; }
+  .adl-rideau-texte, .adl-filet-ferme { animation: none; }
+}
+.adl-sans-anim, .adl-sans-anim * { animation: none !important; }
+
+/* L'éventail des trois matelas (19/12/2026) : 520 ms, courbe douce, sans rebond ; sans animation si demandé. */
+.adl-carte-eventail { transition: transform 520ms cubic-bezier(0.22, 0.61, 0.36, 1); }
+@media (prefers-reduced-motion: reduce) { .adl-carte-eventail { transition: none; } }
+
+/* Chiffres alignés en Cormorant (prix, garanties) : les chiffres elzéviriens se lisent mal (« 1 » comme « I »). */
+.font-serif { font-variant-numeric: lining-nums; }

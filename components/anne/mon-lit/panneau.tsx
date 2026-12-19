@@ -4,7 +4,8 @@
 import { Check, Pencil, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { estPiste, type EtatMonLit, type LigneMonLit } from "@/lib/mon-lit";
+import { estPiste, totalConseilleMonLit, type EtatMonLit, type LigneMonLit } from "@/lib/mon-lit";
+import { PrixAnne } from "@/components/anne/prix-anne";
 import { cn } from "@/lib/utils";
 import { dimensionLisible, euros, type VueProduit } from "@/lib/vue-produit";
 import { lireConfort } from "@/components/anne/echelle-confort";
@@ -66,7 +67,6 @@ function ficheMatelas(v: VueProduit): { k: string; v: string }[] {
 function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
   const [ouvert, setOuvert] = useState(false);
   const [vue, setVue] = useState<VueProduit | null>(null);
-  const piste = estPiste(ligne);
   const ouvrable = ligne.categorie === "matelas";
 
   useEffect(() => {
@@ -78,12 +78,15 @@ function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
       .catch(() => null);
   }, [ouvert, vue, ouvrable, ligne.ref, ligne.dimension]);
 
-  const prix = ligne.prixUnitaire === 0 ? "Offert" : euros(ligne.prixUnitaire * (ligne.quantite ?? 1));
+  const prix =
+    ligne.prixUnitaire === 0
+      ? `${ligne.categorie === "service" ? "Offerte" : "Offert"}${ligne.offertAuLieuDe ? ` · au lieu de ${euros(ligne.offertAuLieuDe)}` : ""}`
+      : euros(ligne.prixUnitaire * (ligne.quantite ?? 1));
   const contenu = (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-[11px] font-medium tracking-[0.16em] text-gold-deep">
-          {(piste ? "Matelas · à vous de choisir" : (ETIQUETTE[ligne.categorie] ?? ligne.categorie)).toUpperCase()}
+          {(ETIQUETTE[ligne.categorie] ?? ligne.categorie).toUpperCase()}
         </span>
         <span className="text-[15px] font-medium text-navy">
           {ligne.quantite > 1 ? `${ligne.quantite} × ` : ""}
@@ -91,7 +94,17 @@ function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
         </span>
         {ligne.dimension && <span className="text-xs text-graphite">{dimensionLisible(ligne.dimension)} cm</span>}
       </span>
-      <span className={cn("whitespace-nowrap text-[15px] font-medium", piste ? "text-graphite" : "text-navy")}>{prix}</span>
+      {ligne.prixConseille && ligne.prixUnitaire > 0 ? (
+        <PrixAnne
+          prix={ligne.prixUnitaire * (ligne.quantite ?? 1)}
+          prixConseille={ligne.prixConseille * (ligne.quantite ?? 1)}
+          taille="ligne"
+          align="end"
+          className="shrink-0"
+        />
+      ) : (
+        <span className="whitespace-nowrap text-[15px] font-medium text-navy">{prix}</span>
+      )}
     </>
   );
 
@@ -99,7 +112,7 @@ function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
     <li
       className={cn(
         "adl-pose overflow-hidden rounded-2xl bg-white",
-        piste ? "border border-dashed border-gold" : "border border-linen"
+        "border border-linen"
       )}
     >
       {ouvrable ? (
@@ -124,11 +137,7 @@ function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
               </div>
             ))}
           <p className="text-sm italic leading-normal text-graphite">{ligne.pourquoi}</p>
-          {piste && (
-            <p className="text-xs text-gold-deep">
-              Première piste d&apos;Anne : il entrera dans votre lit quand vous direz « C&apos;est celui-là ».
-            </p>
-          )}
+
         </div>
       )}
       {!ouvrable && ligne.categorie !== "service" && ligne.pourquoi && (
@@ -139,7 +148,7 @@ function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
 }
 
 // « Je vous garde votre lit ? » : e-mail → lien de connexion (existant), qui rattache le lit au compte.
-function GarderMonLit({
+export function GarderMonLit({
   connecte,
   enregistre,
   onEnregistrer,
@@ -255,13 +264,15 @@ export function PanneauMonLit({
 }) {
   const [edition, setEdition] = useState(false);
   const titre = nom || nomParDefaut(etat);
-  const lignes = [...(etat?.lignes ?? [])].sort((a, b) => ORDRE.indexOf(a.categorie) - ORDRE.indexOf(b.categorie));
+  // Vite pour les questions, lentement pour la révélation (18/12/2026 au soir) : « Mon lit » ne montre
+  // que ce que le client a choisi. Une ligne non choisie (ancienne « piste ») n'est jamais affichée.
+  const lignes = [...(etat?.lignes ?? [])]
+    .filter((l) => !estPiste(l))
+    .sort((a, b) => ORDRE.indexOf(a.categorie) - ORDRE.indexOf(b.categorie));
+  const produitsChoisis = lignes.some((l) => l.categorie !== "service");
   const presentes = new Set<CleCouche>(
-    lignes
-      .filter((l) => !estPiste(l))
-      .flatMap((l) => (l.categorie === "pack" ? ["matelas", "sommier"] : [l.categorie])) as CleCouche[]
+    lignes.flatMap((l) => (l.categorie === "pack" ? ["matelas", "sommier"] : [l.categorie])) as CleCouche[]
   );
-  const pisteMatelas = lignes.some(estPiste);
   const profil = Object.entries(etat?.profil ?? {}).filter(([, v]) => v);
   const sousTitre = sousTitreLit(etat);
 
@@ -332,30 +343,28 @@ export function PanneauMonLit({
           </div>
         ) : (
           <div className="flex flex-col gap-[18px]">
-            <SchemaCouches presentes={presentes} pisteMatelas={pisteMatelas} />
-
-            {lignes.length > 0 && (
-              <ul className="flex flex-col gap-2">
-                {lignes.map((l, i) => (
-                  <CarteLigne key={`${l.ref}-${l.choisi ? "c" : "p"}-${i}`} ligne={l} />
-                ))}
-              </ul>
-            )}
-
             {profil.length > 0 && (
-              <details className="rounded-2xl border border-linen bg-white px-4 py-3">
-                <summary className="cursor-pointer text-[11px] font-medium tracking-[0.16em] text-gold-deep">
-                  ANNE RETIENT
-                </summary>
-                <dl className="mt-3 space-y-1.5 text-sm">
+              <section className="rounded-2xl border border-linen bg-white px-4 py-3">
+                <p className="text-[11px] font-medium tracking-[0.16em] text-gold-deep">VOTRE PROFIL</p>
+                <dl className="mt-2 space-y-1.5 text-sm">
                   {profil.map(([k, v]) => (
-                    <div key={k} className="flex gap-2">
+                    <div key={k} className="adl-entree flex gap-2">
                       <dt className="w-32 shrink-0 text-graphite">{LIBELLES_PROFIL[k] ?? k}</dt>
                       <dd className="text-navy">{v}</dd>
                     </div>
                   ))}
                 </dl>
-              </details>
+              </section>
+            )}
+
+            <SchemaCouches presentes={presentes} />
+
+            {lignes.length > 0 && (
+              <ul className="flex flex-col gap-2">
+                {lignes.map((l, i) => (
+                  <CarteLigne key={`${l.ref}-${i}`} ligne={l} />
+                ))}
+              </ul>
             )}
 
             {etat.aVerifier && etat.aVerifier.length > 0 && (
@@ -370,19 +379,20 @@ export function PanneauMonLit({
             )}
 
             {total > 0 && (
-              <div className="flex flex-col gap-1 px-1">
-                <div className="flex items-baseline justify-between">
-                  <span className="text-sm text-graphite">Total</span>
-                  <span className="font-serif text-[32px] leading-none text-navy">{euros(total)}</span>
-                </div>
-                <p className="text-xs text-graphite">
-                  Prix TTC, éco-participation incluse. 100 nuits pour l&apos;adopter.
-                  {pisteMatelas && " Le matelas s'ajoutera quand vous l'aurez choisi."}
-                </p>
+              <div className="flex flex-col gap-3 rounded-[20px] bg-navy p-5 text-ivory">
+                <p className="text-sm text-ivory/80">Total de votre lit</p>
+                <PrixAnne
+                  prix={total}
+                  prixConseille={totalConseilleMonLit(etat)}
+                  marque="Epeda"
+                  taille="total"
+                  surNuit
+                  mention="Prix TTC, éco-participation incluse. 100 nuits pour l'adopter."
+                />
               </div>
             )}
 
-            {lignes.length > 0 && (
+            {produitsChoisis && (
               <GarderMonLit connecte={connecte} enregistre={enregistre} onEnregistrer={onEnregistrer} retour={retour} />
             )}
             {enregistre === "local" && (
@@ -400,10 +410,9 @@ export function PanneauMonLit({
   );
 }
 
-// Résumé collant en bas de l'écran (mobile) : « Mon lit · première piste · Bassinot · Suite 2×80 — 3 305 € ».
+// Résumé collant en bas de l'écran (mobile) : « Mon lit · Bassinot · Suite 2×80 — 3 305 € », seulement ce qui est choisi.
 export function ResumeMonLit({ etat, total, onOuvrir }: { etat?: EtatMonLit; total: number; onOuvrir: () => void }) {
-  const lignes = (etat?.lignes ?? []).filter((l) => l.categorie !== "service");
-  const piste = lignes.some(estPiste);
+  const lignes = (etat?.lignes ?? []).filter((l) => l.categorie !== "service" && !estPiste(l));
   const noms = lignes.map((l) => (l.categorie === "sommier" && l.dimension?.startsWith("2x") ? `${l.nom} 2×80` : l.nom));
   return (
     <button
@@ -412,7 +421,7 @@ export function ResumeMonLit({ etat, total, onOuvrir }: { etat?: EtatMonLit; tot
     >
       <span className="min-w-0 flex-1">
         <span className="block text-[11px] font-medium tracking-[0.16em] text-gold-deep">
-          MON LIT{piste ? " · PREMIÈRE PISTE" : ""}
+          MON LIT
         </span>
         <span className="block truncate text-sm text-navy">{noms.length ? noms.join(" · ") : "Votre lit se dessine ici"}</span>
       </span>

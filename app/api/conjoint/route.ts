@@ -9,11 +9,16 @@ import {
 } from "@/lib/serveur/conjoint";
 import { envoyerReponseConjoint } from "@/lib/serveur/email";
 import { emailConnecte } from "@/lib/serveur/session";
+import { INVITATION_CONJOINT } from "@/lib/fonctionnalites";
+
+// Invitation retirée du MVP (interrupteur éteint) : l'API ne répond plus.
+const fermee = () => Response.json({ erreur: "Fonction indisponible." }, { status: 404 });
 
 const court = (v: unknown, max = 40) => String(v ?? "").trim().slice(0, max);
 
 // Créer une invitation (côté client qui invite).
 export async function POST(req: Request) {
+  if (!INVITATION_CONJOINT) return fermee();
   const corps = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const projetId = court(corps.projetId, 80);
   const prenomConjoint = court(corps.prenomConjoint);
@@ -35,6 +40,7 @@ export async function POST(req: Request) {
 // ?projet=… : état de l'invitation pour le client qui a invité (profil seulement).
 // ?jeton=… : ce que voit le conjoint (prénoms, déjà répondu ou non).
 export async function GET(req: Request) {
+  if (!INVITATION_CONJOINT) return fermee();
   const u = new URL(req.url);
   const projet = u.searchParams.get("projet");
   const jeton = u.searchParams.get("jeton");
@@ -54,6 +60,7 @@ export async function GET(req: Request) {
 
 // Le client a partagé (ou renvoyé) le lien : prénom et heure d'envoi gardés avec le projet.
 export async function PATCH(req: Request) {
+  if (!INVITATION_CONJOINT) return fermee();
   const corps = (await req.json().catch(() => ({}))) as { jeton?: string; prenomConjoint?: string };
   if (!corps.jeton) return Response.json({ erreur: "Invitation manquante." }, { status: 400 });
   try {
@@ -68,6 +75,7 @@ export async function PATCH(req: Request) {
 
 // Le conjoint envoie ses trois réponses.
 export async function PUT(req: Request) {
+  if (!INVITATION_CONJOINT) return fermee();
   const corps = (await req.json().catch(() => ({}))) as { jeton?: string; reponses?: Record<string, unknown> };
   const reponses: ReponsesConjoint = {};
   for (const q of QUESTIONS_CONJOINT) {

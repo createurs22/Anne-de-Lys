@@ -7,17 +7,23 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { EtatMonLit } from "@/lib/mon-lit";
 import { cn } from "@/lib/utils";
 import { emailClient, enregistrerProjet, lireProjet, nouvelId } from "@/lib/projets";
-import { totalMonLit } from "@/lib/mon-lit";
-import { PanneauMonLit, ResumeMonLit, type StatutEnregistrement } from "@/components/anne/mon-lit/panneau";
+import { estPiste, totalMonLit } from "@/lib/mon-lit";
+import { GarderMonLit, PanneauMonLit, ResumeMonLit, type StatutEnregistrement } from "@/components/anne/mon-lit/panneau";
 import { AnneEcrit, AvatarAnne } from "@/components/anne/bulles";
 import { Puces, type Puce } from "@/components/anne/puces";
 import { InvitationConjoint } from "@/components/anne/conjoint/invitation";
 import { DeuxProfils, resumePourAnne } from "@/components/anne/conjoint/deux-profils";
 import type { EtatInvitation } from "@/lib/conjoint";
+import { INVITATION_CONJOINT } from "@/lib/fonctionnalites";
+import { EnvoiRecap } from "@/components/anne/recap/envoi-recap";
 import type { Deballe, Presentation, Recommandation } from "@/lib/recommandation";
 import { DeballeAnne } from "@/components/anne/deballe/deballe";
-import { dimensionLisible, type VueProduit } from "@/lib/vue-produit";
+import { type VueProduit } from "@/lib/vue-produit";
 import { PresentationRecommandation } from "@/components/anne/reco/recommandation";
+import { ModeProjet } from "@/components/anne/projet/mode-projet";
+import { AvantPaiement } from "@/components/anne/projet/avant-paiement";
+import { etatProjet, type Compo, type OptionsProjet } from "@/lib/projet";
+import { prixLivraison } from "@/lib/livraison";
 
 // Accueil d'Anne (décision d'Alex du 18/12/2026) : version du jour (A) et version du soir (C).
 const SUGGESTIONS = [
@@ -49,13 +55,14 @@ function dernierEtat(messages: UIMessage[]): EtatMonLit | undefined {
   for (let i = messages.length - 1; i >= 0; i--) {
     const parts = messages[i].parts;
     for (let j = parts.length - 1; j >= 0; j--) {
-      const part = parts[j] as { type: string; state?: string; input?: unknown };
+      const part = parts[j] as { type: string; state?: string; input?: unknown; output?: { etat?: EtatMonLit } };
       if (
         part.type === "tool-mettre_a_jour_mon_lit" &&
         (part.state === "input-available" || part.state === "output-available") &&
         part.input
       ) {
-        return part.input as EtatMonLit;
+        // Les prix revérifiés par le site (prix d'Anne et prix conseillé) dès qu'ils sont là.
+        return part.output?.etat ?? (part.input as EtatMonLit);
       }
     }
   }
@@ -159,6 +166,7 @@ function ChatAnne({
   const [invitation, setInvitation] = useState<EtatInvitation | null>(null);
   const [invitationChargee, setInvitationChargee] = useState(false);
   useEffect(() => {
+    if (!INVITATION_CONJOINT) return; // invitation retirée du MVP (interrupteur éteint)
     let actif = true;
     let minuteur: ReturnType<typeof setTimeout> | undefined;
     const suivre = async () => {
@@ -196,7 +204,60 @@ function ChatAnne({
     finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, status]);
 
-  const etat = useMemo(() => dernierEtat(messages), [messages]);
+  const etatChat = useMemo(() => dernierEtat(messages), [messages]);
+
+  // Le mode projet (19/12/2026, 1 h 25) : dès que le matelas est choisi, le client compose son lit.
+  // Il est gardé dans ce navigateur, par projet. « Mon lit » suit alors le lit composé.
+  const cleCompo = `adl:compo:${projetId}`;
+  const [compo, setCompo] = useState<Compo | null>(() => {
+    try {
+      const v = localStorage.getItem(cleCompo);
+      return v ? (JSON.parse(v) as Compo) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [vue, setVue] = useState<"chat" | "projet" | "paiement">(() => (compo ? "projet" : "chat"));
+  const [options, setOptions] = useState<OptionsProjet | null>(null);
+  const [retrait, setRetrait] = useState<string | null>(null);
+  const aimeMoelleux = /moelleux|enveloppant|cocoon/i.test(etatChat?.profil.confort ?? "");
+  useEffect(() => {
+    try {
+      if (compo) localStorage.setItem(cleCompo, JSON.stringify(compo));
+    } catch {
+      /* stockage indisponible : le lit composé vit le temps de la visite */
+    }
+  }, [compo, cleCompo]);
+  useEffect(() => {
+    if (!compo) return;
+    let actif = true;
+    const q = new URLSearchParams({ matelas: compo.matelasRef, dimension: compo.dimension, moelleux: aimeMoelleux ? "1" : "0" });
+    fetch(`/api/projet?${q}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((o) => actif && setOptions(o));
+    return () => {
+      actif = false;
+    };
+  }, [compo?.matelasRef, compo?.dimension, aimeMoelleux]); // eslint-disable-line react-hooks/exhaustive-deps
+  const etatCompose = useMemo(
+    () => (compo && options && options.matelas.ref === compo.matelasRef ? etatProjet(compo, options, etatChat?.profil) : undefined),
+    [compo, options, etatChat]
+  );
+  const etat = etatCompose ?? etatChat;
+
+  // Un cadeau qui repart quand le client retire le sommier ou la tête de lit : Anne le dit en une phrase.
+  const majCompo = (c: Partial<Compo>) => {
+    if (!compo) return;
+    const suivant = { ...compo, ...c };
+    if (compo.sommierRef && !suivant.sommierRef)
+      setRetrait(
+        `Sans sommier, le protège-matelas n'est plus offert${options?.protection?.prix ? ` : il est à ${options.protection.prix} €` : ""}.`
+      );
+    else if (compo.sommierRef && compo.teteRef && !suivant.teteRef)
+      setRetrait(`Sans tête de lit, la livraison avec installation reste à ${prixLivraison(2)} €.`);
+    else if (c.sommierRef || c.teteRef) setRetrait(null);
+    setCompo(suivant);
+  };
   // Le statut « enregistré » ne vaut que pour l'état du lit au moment de l'enregistrement.
   const enregistre = sauvegarde.pour === etat || sauvegarde.statut === "erreur" ? sauvegarde.statut : "non";
   const total = totalMonLit(etat);
@@ -205,14 +266,33 @@ function ChatAnne({
   const envoyer = (texte: string) => {
     const t = texte.trim();
     if (!t || occupe) return;
-    sendMessage({ text: t });
+    // Anne reçoit l'état du lit composé en mode projet, pour répondre sans le redemander.
+    sendMessage({ text: t }, etatCompose ? { body: { projet: etatCompose } } : undefined);
     setRepris(false);
     setSaisie("");
     setPrecision(false);
   };
 
+  const garderLeLit = async () => {
+    if (!etat) return;
+    const r = await enregistrerProjet({ id: projetId, total, etat, messages, nom: nomLit || undefined });
+    setSauvegarde({ pour: etat, statut: !r ? "erreur" : r.enLigne ? "ok" : "local" });
+  };
+  // « Je vous garde votre lit ? » n'apparaît dans le chat qu'à deux moments : juste après le premier
+  // « C'est celui-là » (un lit vient d'être choisi) et quand Anne l'appelle parce que le client va réfléchir.
+  const litChoisi = (etat?.lignes ?? []).some((l) => l.categorie !== "service" && !estPiste(l));
+  const indexPremierChoix = messages.findIndex(
+    (m) => m.role === "user" && m.parts.some((pt) => pt.type === "text" && /^c'est celui-là/i.test(pt.text))
+  );
+  const carteGarder = (
+    <GarderMonLit connecte={connecte} enregistre={enregistre} onEnregistrer={garderLeLit} retour={`/chat?projet=${projetId}`} />
+  );
+
   // « Anne retient : … » : ce qu'Anne a retenu de la réponse du client (champ retient de mettre_a_jour_mon_lit).
+  // Pendant les questions (avant la présentation), seul le badge « Mon lit mis à jour » s'affiche (18/12 au soir).
+  const indexPresentation = messages.findIndex((m) => contientPresentation(m));
   const retenuApres = (idx: number) => {
+    if (indexPresentation < 0 || idx < indexPresentation) return null;
     const suivant = messages[idx + 1];
     if (!suivant || suivant.role !== "assistant") return null;
     for (const pt of suivant.parts) {
@@ -234,9 +314,19 @@ function ChatAnne({
   const deballeInterrompue = indexDeballe >= 0 && indexDeballe < messages.length - 1;
   const deballeEnPause = deballeInterrompue && !deballeFinie && !repris;
 
-  // « C'est celui-là » : le matelas entre dans « Mon lit » (Anne le confirme avec choisi: true).
-  const choisirProduit = (p: VueProduit) =>
-    envoyer(`C'est celui-là : le ${p.nom}${p.dimension ? ` en ${dimensionLisible(p.dimension)}` : ""}.`);
+  // « C'est celui-là » : le matelas entre dans « Mon lit » et le mode projet démarre (19/12/2026, 1 h 25).
+  // Sans dimension connue (ancienne présentation), on laisse Anne confirmer le choix.
+  const choisirProduit = (p: VueProduit) => {
+    if (!p.dimension) return envoyer(`C'est celui-là : le ${p.nom}.`);
+    setCompo({ matelasRef: p.ref, dimension: p.dimension, etape: 2 });
+    setRetrait(null);
+    setVue("projet");
+  };
+  const poserQuestion = (texte = "") => {
+    setVue("chat");
+    setSaisie(texte);
+    setTimeout(() => saisieRef.current?.focus(), 50);
+  };
 
   const preciser = () => {
     setPrecision(true);
@@ -256,7 +346,27 @@ function ChatAnne({
 
   return (
     <div className="flex min-h-0 flex-1">
-      {/* Conversation */}
+      {compo && options && etatCompose && vue === "projet" ? (
+        <section className="flex min-w-0 flex-1 flex-col">
+          <ModeProjet
+            compo={compo}
+            options={options}
+            etat={etatCompose}
+            aimeMoelleux={aimeMoelleux}
+            retrait={retrait}
+            onMaj={majCompo}
+            onQuestion={() => poserQuestion()}
+            onChangerTaille={() => poserQuestion("Je voudrais changer la taille de mon lit.")}
+            onCommander={() => setVue("paiement")}
+            onOuvrirMonLit={() => setPanneauOuvert(true)}
+          />
+        </section>
+      ) : compo && options && etatCompose && vue === "paiement" ? (
+        <section className="flex min-w-0 flex-1 flex-col">
+          <AvantPaiement etat={etatCompose} matelas={options.matelas} onRetour={() => setVue("projet")} garder={carteGarder} />
+        </section>
+      ) : (
+      /* Conversation */
       <section className="flex min-w-0 flex-1 flex-col">
         <div className="flex-1 overflow-y-auto">
           <div className="mx-auto w-full max-w-2xl px-5 pb-6 pt-8 md:px-8">
@@ -345,7 +455,10 @@ function ChatAnne({
                             />
                           );
                         }
-                        if (p.type === "tool-inviter_conjoint")
+                        if (p.type === "tool-proposer_garder_lit") return litChoisi ? <div key={i} className="my-2">{carteGarder}</div> : null;
+                        if (p.type === "tool-envoyer_recapitulatif")
+                          return <EnvoiRecap key={i} etat={etat} nom={nomLit || undefined} />;
+                        if (p.type === "tool-inviter_conjoint" && INVITATION_CONJOINT)
                           return (
                             <InvitationConjoint
                               key={i}
@@ -371,12 +484,13 @@ function ChatAnne({
                           );
                         return null;
                       })}
+                      {idx === indexPremierChoix + 1 && litChoisi && <div className="my-2">{carteGarder}</div>}
                     </div>
                   </div>
                 )
               )}
 
-              {invitation?.repondu && (
+              {INVITATION_CONJOINT && invitation?.repondu && (
                 <DeuxProfils
                   invitation={invitation}
                   etat={etat}
@@ -419,6 +533,14 @@ function ChatAnne({
         {/* Saisie */}
         <div className="border-t border-border bg-white">
           <div className="mx-auto w-full max-w-2xl px-5 py-4 md:px-8">
+            {compo && options && (
+              <button
+                onClick={() => setVue("projet")}
+                className="mb-3 min-h-11 w-full rounded-full border border-gold bg-ivory px-5 text-sm text-navy"
+              >
+                Reprendre la composition de mon lit
+              </button>
+            )}
             {messages.length === 0 && (
               <div className="mb-3 flex flex-wrap gap-2">
                 {SUGGESTIONS.map((s) => (
@@ -478,6 +600,7 @@ function ChatAnne({
         {/* Résumé collant de « Mon lit » sur mobile */}
         <ResumeMonLit etat={etat} total={total} onOuvrir={() => setPanneauOuvert(true)} />
       </section>
+      )}
 
       {/* Panneau « Mon lit » : colonne fixe sur ordinateur, panneau qui monte depuis le bas sur mobile */}
       {panneauOuvert && (
@@ -501,11 +624,7 @@ function ChatAnne({
           enregistre={enregistre}
           connecte={connecte}
           retour={`/chat?projet=${projetId}`}
-          onEnregistrer={async () => {
-            if (!etat) return;
-            const r = await enregistrerProjet({ id: projetId, total, etat, messages, nom: nomLit || undefined });
-            setSauvegarde({ pour: etat, statut: !r ? "erreur" : r.enLigne ? "ok" : "local" });
-          }}
+          onEnregistrer={garderLeLit}
           onFermer={() => setPanneauOuvert(false)}
         />
       </aside>

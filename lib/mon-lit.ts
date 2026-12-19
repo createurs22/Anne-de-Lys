@@ -10,12 +10,12 @@ export const ligneMonLit = z.object({
   categorie: z.union([categorie, z.literal("service")]),
   dimension: z.string().optional().describe("ex. 160x200, 2x80x200, 65x65"),
   quantite: z.number().int().min(1).default(1),
-  prixUnitaire: z.number().describe("Prix TTC unitaire renvoyé par rechercher_produits"),
+  prixUnitaire: z.number().describe("Prix TTC unitaire renvoyé par rechercher_produits (prixTTC). Le site le vérifie dans le catalogue."),
   pourquoi: z.string().describe("En une phrase, pourquoi ce produit répond au problème du client"),
   choisi: z
     .boolean()
     .optional()
-    .describe("Matelas : true SEULEMENT après le clic « C'est celui-là » du client. Avant, le matelas reste une piste."),
+    .describe("true SEULEMENT quand le client a choisi ce produit (« C'est celui-là », bouton ou message clair). Avant, c'est une piste."),
 });
 
 export const etatMonLit = z.object({
@@ -41,12 +41,31 @@ export const etatMonLit = z.object({
   aVerifier: z.array(z.string()).optional().describe("Points à vérifier avant commande"),
 });
 
-export type EtatMonLit = z.infer<typeof etatMonLit>;
+// Ce que le site affiche et garde : les lignes portent en plus le prix conseillé par la marque,
+// ajouté côté serveur depuis le catalogue (Anne ne le remplit pas).
+export const ligneAffichee = ligneMonLit.extend({
+  prixConseille: z.number().nullable().optional(),
+  offertAuLieuDe: z.number().optional(), // cadeau : affiché « Offert · au lieu de 84 € »
+  envoi: z.number().int().optional(), // 1 = envoyé avant le lit (protège-matelas offert)
+});
+export const etatAffiche = etatMonLit.extend({ lignes: z.array(ligneAffichee) });
 
-export type LigneMonLit = z.infer<typeof ligneMonLit>;
+export type EtatMonLit = z.infer<typeof etatAffiche>;
 
-// Un matelas n'entre dans le lit qu'au clic du client (« C'est celui-là ») : avant, c'est une piste.
-export const estPiste = (l: LigneMonLit) => l.categorie === "matelas" && !l.choisi;
+export type LigneMonLit = z.infer<typeof ligneAffichee>;
+
+// Un produit n'entre dans le lit qu'au choix du client (« C'est celui-là ») : avant, c'est une piste.
+// Même règle pour le matelas, le sommier, les pieds, la tête de lit et la protection (test du 18/12/2026).
+// Les services (livraison, installation) ne sont pas des pistes.
+export const estPiste = (l: LigneMonLit) => l.categorie !== "service" && !l.choisi;
+
+// Total au prix conseillé : prix conseillé des produits au prix d'Anne, prix payé pour les autres (pieds, services).
+// Affiché seulement si au moins un produit du lit a un prix conseillé.
+export function totalConseilleMonLit(etat?: EtatMonLit) {
+  const lignes = (etat?.lignes ?? []).filter((l) => !estPiste(l));
+  if (!lignes.some((l) => l.prixConseille)) return null;
+  return lignes.reduce((s, l) => s + (l.prixConseille ?? l.prixUnitaire) * (l.quantite ?? 1), 0);
+}
 
 export function totalMonLit(etat?: EtatMonLit) {
   return (etat?.lignes ?? []).filter((l) => !estPiste(l)).reduce((s, l) => s + l.prixUnitaire * (l.quantite ?? 1), 0);

@@ -12,7 +12,8 @@ export type VueProduit = {
   description: string | null;
   fabriqueEnFrance: boolean;
   dimension: string | null; // « 160x200 »
-  prix: number | null; // TTC pour la dimension
+  prix: number | null; // TTC pour la dimension : le prix d'Anne pour les matelas et sommiers Epeda
+  prixConseille: number | null; // prix conseillé par la marque, affiché en référence (null hors règle du prix d'Anne)
   photo: string | null;
   photoCoupe: string | null;
   photoAmbiance: string | null;
@@ -36,3 +37,10 @@ export const dimensionLisible = (d?: string | null) => (d ? d.replace(/x/g, " ×
 
 export const euros = (n: number) =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(n);
+
+// L'article devant le nom d'un modèle (« la Calliste », « le Bassinot »). Masculin par défaut.
+const FEMININS = ["Calliste", "Marquette", "Cassiopée", "Astrée"];
+export function avecArticle(nom: string) {
+  if (FEMININS.includes(nom)) return /^[AEIOUÉ]/.test(nom) ? `l'${nom}` : `la ${nom}`;
+  return /^[AEIOUÉ]/.test(nom) ? `l'${nom}` : `le ${nom}`;
+}
