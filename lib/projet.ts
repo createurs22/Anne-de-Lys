@@ -37,15 +37,33 @@ export const SOMMIERS_MOELLEUX = ["sommier-laiton", "sommier-rotin"];
 export const HAUTEURS_PIEDS = [10, 15, 17, 20] as const;
 export const PROTECTION_OFFERTE = "protection-coton-absorb"; // le protège-matelas absorbant (décision du 19/12/2026)
 export const REF_LIVRAISON = "livraison-installation";
+export const REF_PIED_IMMEUBLE = "livraison-pied-immeuble";
+export const LIBELLE_INSTALLATION = "Livraison dans votre chambre, installation et reprise de l'ancien lit";
 
-export type OptionSommier = { vue: VueProduit; role: "concu" | "aussi"; confort: string | null; hauteurCm: number | null };
+// Le sommier choisi, dans le format choisi.
+export function sommierChoisi(c: Compo, o: OptionsProjet) {
+  const s = c.sommierRef ? o.sommiers.find((x) => x.vue.ref === c.sommierRef) : undefined;
+  if (!s) return undefined;
+  const vue = c.sommierFormat === "deux" && s.vueJumeles ? s.vueJumeles : s.vue;
+  return { ...s, vue, deux: (vue.dimension ?? "").startsWith("2x") };
+}
+
+// Un sommier dans le format du matelas (vue), et en deux sommiers jumelés quand ce format existe aussi
+// (en 160 × 200 : un sommier 160 × 200, ou deux sommiers 80 × 200 ; le matelas reste un 160 × 200).
+export type OptionSommier = {
+  vue: VueProduit;
+  vueJumeles?: VueProduit;
+  role: "concu" | "aussi";
+  confort: string | null;
+  hauteurCm: number | null;
+};
 export type OptionPieds = { vue: VueProduit; hauteur: number; teinte: string };
 export type OptionTete = { vue: VueProduit; coloris: string[] };
 export type OptionsProjet = {
   dimension: string;
   matelas: VueProduit;
   sommiers: OptionSommier[];
-  quantitePieds: number; // 2 jeux sous deux sommiers jumelés
+  quantitePieds: number; // 2 jeux sous deux sommiers jumelés (format par défaut)
   pieds: OptionPieds[];
   coloris: string[];
   tetes: OptionTete[];
@@ -56,7 +74,9 @@ export type Compo = {
   matelasRef: string;
   dimension: string;
   sommierRef?: string | null;
+  sommierFormat?: "un" | "deux"; // un sommier d'un bloc, ou deux sommiers jumelés
   gardeSommier?: boolean;
+  installation?: boolean; // livraison dans la chambre, installation et reprise : cochée par le client (offerte avec le lit complet)
   hauteurPieds?: number;
   piedsRef?: string | null;
   coloris?: string | null;
@@ -129,12 +149,12 @@ const ligne = (v: VueProduit, extra: Partial<LigneMonLit> = {}): LigneMonLit => 
 // sommier + tête de lit → livraison avec installation dans la chambre et reprise offerte.
 export function lignesProjet(c: Compo, o: OptionsProjet): LigneMonLit[] {
   const lignes: LigneMonLit[] = [ligne(o.matelas)];
-  const sommier = c.sommierRef ? o.sommiers.find((s) => s.vue.ref === c.sommierRef) : undefined;
+  const sommier = sommierChoisi(c, o);
   const pieds = sommier && c.piedsRef ? o.pieds.find((p) => p.vue.ref === c.piedsRef) : undefined;
   const tete = c.teteRef ? o.tetes.find((t) => t.vue.ref === c.teteRef) : undefined;
   const tissu = c.coloris ? ` · ${nomTissu(c.coloris)}` : "";
   if (sommier) lignes.push(ligne(sommier.vue, { nom: `Sommier ${sommier.vue.nom}${tissu}` }));
-  if (pieds) lignes.push(ligne(pieds.vue, { quantite: o.quantitePieds, prixConseille: null }));
+  if (pieds) lignes.push(ligne(pieds.vue, { quantite: sommier?.deux ? 2 : 1, prixConseille: null }));
   if (tete) lignes.push(ligne(tete.vue, { nom: `Tête de lit ${tete.vue.nom}${tissu}` }));
   if (o.protection && (sommier || c.protection)) {
     lignes.push(
@@ -143,19 +163,26 @@ export function lignesProjet(c: Compo, o: OptionsProjet): LigneMonLit[] {
         : ligne(o.protection, { prixConseille: null, envoi: 1 })
     );
   }
+  // La livraison (19/12/2026, 2 h 10) : par défaut au pied de l'immeuble, gratuite. L'installation dans la chambre
+  // avec reprise est une option que le client coche ; avec le lit complet, elle s'ajoute d'elle-même, offerte.
+  // Jamais un ajout payant non choisi (vente à distance).
   const pieces = compterPieces(lignes);
   const prixLiv = prixLivraison(Math.max(1, pieces));
   const offerte = !!(sommier && tete);
-  lignes.push({
-    ref: REF_LIVRAISON,
-    nom: "Livraison avec installation dans la chambre et reprise de l'ancien lit",
-    categorie: "service",
-    quantite: 1,
-    prixUnitaire: offerte ? 0 : prixLiv,
-    offertAuLieuDe: offerte ? prixLiv : undefined,
-    pourquoi: "",
-    choisi: true,
-  });
+  if (offerte || c.installation) {
+    lignes.push({
+      ref: REF_LIVRAISON,
+      nom: LIBELLE_INSTALLATION,
+      categorie: "service",
+      quantite: 1,
+      prixUnitaire: offerte ? 0 : prixLiv,
+      offertAuLieuDe: offerte ? prixLiv : undefined,
+      pourquoi: "",
+      choisi: true,
+    });
+  } else {
+    lignes.push({ ref: REF_PIED_IMMEUBLE, nom: "Livraison au pied de l'immeuble", categorie: "service", quantite: 1, prixUnitaire: 0, pourquoi: "", choisi: true });
+  }
   return lignes;
 }
 
@@ -164,19 +191,23 @@ export function etatProjet(c: Compo, o: OptionsProjet, profil: EtatMonLit["profi
 }
 
 // Les cadeaux (version simplifiée d'Alex du 19/12/2026, 1 h 23) : seulement les cadeaux acquis, puis une phrase.
+export function prixInstallation(c: Compo, o: OptionsProjet) {
+  return prixLivraison(compterPieces(lignesProjet({ ...c, installation: false }, o)));
+}
+
 export function cadeaux(c: Compo, o: OptionsProjet) {
-  const sommier = c.sommierRef ? o.sommiers.find((s) => s.vue.ref === c.sommierRef) : undefined;
+  const sommier = sommierChoisi(c, o);
   const tete = !!c.teteRef;
   const valeurProtection = o.protection?.prix ?? null;
   const conseille = o.sommiers[0]?.vue.nom;
   const pieces = 1 + (sommier ? 1 : 0) + (tete ? 1 : 0);
   const acquis: { nom: string; valeur: number | null; offert: string }[] = [];
   if (sommier) acquis.push({ nom: "Protège-matelas absorbant", valeur: valeurProtection, offert: "offert" });
-  if (sommier && tete) acquis.push({ nom: "Livraison, installation, reprise", valeur: prixLivraison(pieces), offert: "offerte" });
+  if (sommier && tete) acquis.push({ nom: LIBELLE_INSTALLATION, valeur: prixLivraison(pieces), offert: "offerte" });
   const prochain = !sommier
     ? `Ajoutez le sommier ${conseille ?? ""} : votre protège-matelas est offert.`.replace("  ", " ")
     : !tete
-      ? `Ajoutez une tête de lit : la livraison avec installation et reprise (${prixLivraison(3)} €) est offerte.`
+      ? `Ajoutez une tête de lit : la livraison dans votre chambre, l'installation et la reprise de l'ancien lit (${prixLivraison(3)} €) sont offertes.`
       : "Votre lit est complet : vos deux cadeaux sont acquis.";
   return { acquis, prochain };
 }

@@ -33,12 +33,14 @@ export type Deballe = {
   produit: VueProduit;
   montee?: VueProduit;
   moinsCher?: VueProduit; // « Le même confort, moins cher » (éventail)
+  monteeAutre?: VueProduit; // « Voir un autre confort » : la deuxième montée en gamme pertinente
   pourquoi?: Raison[]; // « Pourquoi lui, pour vous » : « Vous avez dit « … » » → ce que le matelas apporte
-  zones: { produit: number; montee?: number; moinsCher?: number };
+  zones: { produit: number; montee?: number; moinsCher?: number; monteeAutre?: number };
   capitonneMain: { produit: boolean; montee?: boolean };
   label: { produit?: string; montee?: string };
   differences?: string; // une ligne : ce que la montée en gamme apporte de plus
   differencesMoinsCher?: string; // une ligne : ce que le moins cher garde, et ce qu'il n'a pas
+  differencesAutre?: string;
   resumeReponses?: string; // sous « Découvrir mon matelas » : « chaleur, à deux, confort équilibré »
   messages: MessageDeballe[];
 };

@@ -6,7 +6,7 @@
 // de l'autre « Si vous voulez vous faire plaisir ». Toucher une carte (ou glisser) la fait venir au centre.
 // Le matelas n'entre dans « Mon lit » qu'au toucher de « C'est celui-là ».
 import { useRef, useState } from "react";
-import { avecArticle, euros, type VueProduit } from "@/lib/vue-produit";
+import { avecArticle, euros, type VueProduit, cm } from "@/lib/vue-produit";
 import type { Deballe } from "@/lib/recommandation";
 import { PhotoProduit } from "@/components/anne/carte-produit";
 import { MarqueProduit } from "@/components/anne/marque-produit";
@@ -29,7 +29,7 @@ const majuscule = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const sansPoint = (s?: string) => (s ?? "").trim().replace(/[.\s]+$/, "");
 
 // Ce que la carte du centre apporte de plus ou de moins que le choix d'Anne.
-function phraseCentre(c: Carte, d: Deballe) {
+function phraseCentre(c: Carte, d: Deballe, autre: boolean) {
   const nom = majuscule(avecArticle(c.p.nom));
   if (c.role === "choix")
     return `${nom} : celui qui répond à tout ce que vous m'avez dit.`;
@@ -38,7 +38,7 @@ function phraseCentre(c: Carte, d: Deballe) {
       ? Math.abs(c.p.prix - d.produit.prix)
       : null;
   const diff = sansPoint(
-    c.role === "montee" ? d.differences : d.differencesMoinsCher,
+    c.role === "montee" ? (autre ? d.differencesAutre : d.differences) : d.differencesMoinsCher,
   );
   const montant = ecart
     ? ` ${euros(ecart)} de ${c.role === "montee" ? "plus" : "moins"}.`
@@ -55,6 +55,10 @@ export function Eventail({
   choisi: string | null;
   onChoisir: (p: VueProduit) => void;
 }) {
+  // « Voir un autre confort » remplace la carte du dessus par la deuxième montée en gamme pertinente (toujours 3 cartes).
+  const [autre, setAutre] = useState(false);
+  const dessus = autre && d.monteeAutre ? d.monteeAutre : d.montee;
+  const zonesDessus = autre && d.monteeAutre ? d.zones.monteeAutre : d.zones.montee;
   const cartes: Carte[] = [
     ...(d.moinsCher
       ? [
@@ -66,9 +70,7 @@ export function Eventail({
         ]
       : []),
     { p: d.produit, role: "choix" as const, zones: d.zones.produit },
-    ...(d.montee
-      ? [{ p: d.montee, role: "montee" as const, zones: d.zones.montee }]
-      : []),
+    ...(dessus ? [{ p: dessus, role: "montee" as const, zones: zonesDessus }] : []),
   ];
   const [centre, setCentre] = useState(
     cartes.findIndex((c) => c.role === "choix"),
@@ -152,7 +154,7 @@ export function Eventail({
                   </span>
                   <span className="text-xs text-graphite">
                     {[
-                      carte.p.epaisseurCm && `${carte.p.epaisseurCm} cm`,
+                      carte.p.epaisseurCm && `${cm(carte.p.epaisseurCm)}`,
                       carte.p.confort,
                     ]
                       .filter(Boolean)
@@ -178,8 +180,19 @@ export function Eventail({
         key={c.p.ref}
         aria-live="polite"
       >
-        {phraseCentre(c, d)}
+        {phraseCentre(c, d, autre)}
       </p>
+      {d.monteeAutre && (
+        <button
+          onClick={() => {
+            setAutre((a) => !a);
+            setCentre(cartes.length - 1);
+          }}
+          className="-mt-2 min-h-11 self-start text-sm text-gold-deep underline underline-offset-4"
+        >
+          {autre ? "Revenir à la première proposition" : "Voir un autre confort"}
+        </button>
+      )}
       <button
         onClick={() => onChoisir(c.p)}
         disabled={!!choisi}

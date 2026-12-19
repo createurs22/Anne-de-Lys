@@ -41,7 +41,7 @@ export function SiteHeader() {
           </>
         ) : (
           <Link href="/login" className="text-sm text-navy hover:underline">
-            Login
+            Se connecter
           </Link>
         )}
         <Link

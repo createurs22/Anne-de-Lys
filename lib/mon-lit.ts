@@ -30,7 +30,9 @@ export const etatMonLit = z.object({
       dimension: z.string().optional(),
       confort: z.string().optional().describe("Confort validé par le client"),
       position: z.string().optional(),
-      budget: z.string().optional(),
+      budget: z.string().optional().describe("La fourchette choisie, ex. « 2 500 à 3 500 € »"),
+      budgetPour: z.enum(["literie", "matelas"]).optional().describe("« matelas » si le client garde son sommier"),
+      encastrable: z.string().optional().describe("Lit encastrable : dimensions intérieures du cadre"),
       acces: z.string().optional().describe("Étage, ascenseur, escalier…"),
       logement: z.string().optional().describe("Résidence principale ou secondaire, si le client déménage"),
       chambres: z.string().optional().describe("Nombre de chambres à équiper, ex. « 2 chambres »"),
@@ -59,12 +61,17 @@ export type LigneMonLit = z.infer<typeof ligneAffichee>;
 // Les services (livraison, installation) ne sont pas des pistes.
 export const estPiste = (l: LigneMonLit) => l.categorie !== "service" && !l.choisi;
 
-// Total au prix conseillé : prix conseillé des produits au prix d'Anne, prix payé pour les autres (pieds, services).
-// Affiché seulement si au moins un produit du lit a un prix conseillé.
+// Total au prix conseillé : prix conseillé des produits au prix d'Anne, prix payé pour les autres (pieds, protection).
+// Jamais la livraison ni les services (19/12/2026, 2 h 10). Affiché seulement si un produit du lit a un prix conseillé.
 export function totalConseilleMonLit(etat?: EtatMonLit) {
-  const lignes = (etat?.lignes ?? []).filter((l) => !estPiste(l));
+  const lignes = (etat?.lignes ?? []).filter((l) => !estPiste(l) && l.categorie !== "service");
   if (!lignes.some((l) => l.prixConseille)) return null;
   return lignes.reduce((s, l) => s + (l.prixConseille ?? l.prixUnitaire) * (l.quantite ?? 1), 0);
+}
+
+// Total des produits seuls (sans livraison) : la phrase « vous revient à … au lieu de … » compare des produits.
+export function totalProduitsMonLit(etat?: EtatMonLit) {
+  return (etat?.lignes ?? []).filter((l) => !estPiste(l) && l.categorie !== "service").reduce((s, l) => s + l.prixUnitaire * (l.quantite ?? 1), 0);
 }
 
 export function totalMonLit(etat?: EtatMonLit) {

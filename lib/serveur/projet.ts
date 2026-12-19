@@ -39,7 +39,19 @@ export function optionsProjet(matelasRef: string, dimension: string, aimeMoelleu
     const p = produitParRef(ref);
     const d = p && dimensionSommier(p, dim);
     if (!p || !d) return [];
-    return [{ vue: vueProduit(p, d), role: i === 0 ? ("concu" as const) : ("aussi" as const), confort: confortSommier(p), hauteurCm: hauteurSommier(p) }];
+    // Deux sommiers jumelés, quand le format d'un bloc existe aussi (ex. 2 × 80 × 200 pour un 160 × 200).
+    const m2 = dim.match(/^(\d+)x(\d+)$/);
+    const jum = m2 && d === dim ? `2x${Number(m2[1]) / 2}x${m2[2]}` : null;
+    const vueJumeles = jum && p.prix[jum] !== undefined ? vueProduit(p, jum) : undefined;
+    return [
+      {
+        vue: vueProduit(p, d),
+        vueJumeles,
+        role: i === 0 ? ("concu" as const) : ("aussi" as const),
+        confort: confortSommier(p),
+        hauteurCm: hauteurSommier(p),
+      },
+    ];
   });
   const jumeles = sommiers[0]?.vue.dimension?.startsWith("2x") ?? false;
 

@@ -6,7 +6,7 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { MarqueProduit } from "@/components/anne/marque-produit";
-import { dimensionLisible, type VueProduit } from "@/lib/vue-produit";
+import { dimensionLisible, type VueProduit, cm } from "@/lib/vue-produit";
 import { PrixAnne } from "@/components/anne/prix-anne";
 
 export function PhotoProduit({
@@ -30,7 +30,7 @@ export function PhotoProduit({
 }
 
 export function sousTitreProduit(p: VueProduit) {
-  return [p.dimension && dimensionLisible(p.dimension), p.epaisseurCm && `${p.epaisseurCm} cm`].filter(Boolean).join(" · ");
+  return [p.dimension && dimensionLisible(p.dimension), p.epaisseurCm && `${cm(p.epaisseurCm)}`].filter(Boolean).join(" · ");
 }
 
 export function CarteProduit({

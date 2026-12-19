@@ -9,7 +9,9 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { dimensionLisible, euros } from "@/lib/vue-produit";
-import { estPiste, totalConseilleMonLit, totalMonLit, type EtatMonLit } from "@/lib/mon-lit";
+import { estPiste, totalConseilleMonLit, totalMonLit, totalProduitsMonLit, type EtatMonLit } from "@/lib/mon-lit";
+import { LIBELLE_INSTALLATION } from "@/lib/projet";
+import { cn } from "@/lib/utils";
 import { BulleAnne } from "@/components/anne/bulles";
 import { PrixAnne } from "@/components/anne/prix-anne";
 import { Reassurance } from "@/components/anne/deballe/deballe";
@@ -20,16 +22,20 @@ export function AvantPaiement({
   matelas,
   onRetour,
   garder,
+  installation,
 }: {
   etat: EtatMonLit;
   matelas: VueProduit;
   onRetour: () => void;
+  // L'option « livraison dans votre chambre, installation et reprise », cochée par le client (sauf lit complet : offerte).
+  installation?: { cochee: boolean; prix: number; offerte: boolean; onBasculer: () => void };
   garder: React.ReactNode; // « Je vous garde votre lit ? », en attendant le paiement en ligne
 }) {
   const [paiement, setPaiement] = useState(false);
   const lignes = etat.lignes.filter((l) => !estPiste(l));
   const total = totalMonLit(etat);
   const conseille = totalConseilleMonLit(etat);
+  const produits = totalProduitsMonLit(etat);
   const protection = lignes.find((l) => l.envoi === 1);
   const complet = lignes.some((l) => l.categorie === "sommier") && lignes.some((l) => l.categorie === "tete_de_lit");
 
@@ -43,10 +49,10 @@ export function AvantPaiement({
           Votre lit, <i>complet</i>
         </h2>
 
-        {conseille && conseille > total && (
+        {conseille && conseille > produits && (
           <BulleAnne>
             J&apos;ai négocié nos prix directement avec les fabricants. Votre lit {complet ? "complet " : ""}vous revient à{" "}
-            {euros(total)}, au lieu des {euros(conseille)} conseillés par Epeda.
+            {euros(produits)}, au lieu des {euros(conseille)} conseillés par Epeda.
           </BulleAnne>
         )}
 
@@ -73,7 +79,9 @@ export function AvantPaiement({
                   </>
                 ) : (
                   <>
-                    <p className="text-sm font-medium text-navy">{euros(l.prixUnitaire * (l.quantite ?? 1))}</p>
+                    <p className="text-sm font-medium text-navy">
+                      {l.prixUnitaire === 0 && l.categorie === "service" ? "Gratuite" : euros(l.prixUnitaire * (l.quantite ?? 1))}
+                    </p>
                     {l.categorie === "pieds" && <p className="text-xs text-graphite">prix Epeda</p>}
                   </>
                 )}
@@ -84,6 +92,28 @@ export function AvantPaiement({
             <PrixAnne prix={total} prixConseille={conseille} taille="total" mention="Total TTC, éco-participation incluse" />
           </li>
         </ul>
+
+        {installation && !installation.offerte && (
+          <button
+            onClick={installation.onBasculer}
+            aria-pressed={installation.cochee}
+            className={cn(
+              "flex items-center gap-3 rounded-[20px] border bg-white p-4 text-left",
+              installation.cochee ? "border-navy ring-1 ring-navy" : "border-linen"
+            )}
+          >
+            <span className="flex-1">
+              <span className="block text-[15px] text-navy">{LIBELLE_INSTALLATION}</span>
+              <span className="block text-xs text-graphite">
+                En option : {euros(installation.prix)}. Sans elle, la livraison au pied de l&apos;immeuble est gratuite. Offerte avec un lit
+                complet (sommier et tête de lit).
+              </span>
+            </span>
+            <span className={cn("min-h-11 shrink-0 rounded-full px-4 py-3 text-sm", installation.cochee ? "bg-navy text-ivory" : "border border-linen text-navy")}>
+              {installation.cochee ? "Ajoutée" : "Ajouter"}
+            </span>
+          </button>
+        )}
 
         <Reassurance p={matelas} />
 

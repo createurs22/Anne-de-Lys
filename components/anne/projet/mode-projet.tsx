@@ -4,10 +4,11 @@
 // Il démarre dès que le matelas est choisi. Étapes numérotées : Matelas ✓ · Sommier et pieds · Coloris ·
 // Tête de lit · Protection. Rien n'est coché d'avance : le client ajoute lui-même chaque élément.
 // Le chat reste disponible (« Une question ? »). « Mon lit » reste collé en bas, avec les cadeaux.
-import { Check } from "lucide-react";
+import { Check, Gift } from "lucide-react";
+import { prixLivraison } from "@/lib/livraison";
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
-import { avecArticle, dimensionLisible, euros, type VueProduit } from "@/lib/vue-produit";
+import { avecArticle, dimensionLisible, euros, type VueProduit, cm } from "@/lib/vue-produit";
 import { totalConseilleMonLit, totalMonLit, type EtatMonLit } from "@/lib/mon-lit";
 import {
   COUCHES,
@@ -16,6 +17,7 @@ import {
   HAUTEURS_PIEDS,
   nomTissu,
   phraseSommier,
+  sommierChoisi,
   TISSUS,
   type Compo,
   type OptionsProjet,
@@ -101,17 +103,61 @@ function Lien({ children, onClick }: { children: React.ReactNode; onClick: () =>
   );
 }
 
-function EtapeSommier({ compo, o, aimeMoelleux, maj }: { compo: Compo; o: OptionsProjet; aimeMoelleux: boolean; maj: (c: Partial<Compo>) => void }) {
+function EtapeSommier({
+  compo,
+  o,
+  aimeMoelleux,
+  accesDifficile,
+  maj,
+}: {
+  compo: Compo;
+  o: OptionsProjet;
+  aimeMoelleux: boolean;
+  accesDifficile: boolean;
+  maj: (c: Partial<Compo>) => void;
+}) {
   const conseille = o.sommiers[0];
-  const sommier = o.sommiers.find((s) => s.vue.ref === compo.sommierRef);
+  const sommier = sommierChoisi(compo, o);
+  const deuxFormats = o.sommiers.some((s) => s.vueJumeles);
+  const format = compo.sommierFormat ?? (accesDifficile ? "deux" : "un");
+  const vueFormat = (s: (typeof o.sommiers)[number]) => (format === "deux" && s.vueJumeles ? s.vueJumeles : s.vue);
+  const largeurJumele = conseille?.vueJumeles?.dimension?.match(/^2x(\d+)x(\d+)$/);
   const hauteurs = HAUTEURS_PIEDS.filter((h) => o.pieds.some((p) => p.hauteur === h));
   if (!conseille) return <BulleAnne>Je n&apos;ai pas de sommier associé à ce matelas dans ma sélection : passons à la suite.</BulleAnne>;
   return (
     <div className="flex flex-col gap-4">
+      <BulleAnne>Composez votre lit complet : je vous offre le protège-matelas, et la livraison jusque dans votre chambre.</BulleAnne>
       <BulleAnne>{phraseSommier(o.matelas.nom, conseille, aimeMoelleux)}</BulleAnne>
+      {deuxFormats && largeurJumele && (
+        <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Un sommier ou deux">
+            {(["un", "deux"] as const).map((f) => (
+              <button
+                key={f}
+                role="radio"
+                aria-checked={format === f}
+                onClick={() => maj({ sommierFormat: f, ...(compo.sommierRef ? { piedsRef: compo.piedsRef } : {}) })}
+                className={cn(
+                  "min-h-12 rounded-2xl border px-3 text-sm",
+                  format === f ? "border-navy bg-navy text-ivory" : "border-linen bg-white text-navy"
+                )}
+              >
+                {f === "un"
+                  ? `Un sommier ${dimensionLisible(compo.dimension)}`
+                  : `Deux sommiers ${largeurJumele[1]} × ${largeurJumele[2]}`}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-graphite">
+            {accesDifficile
+              ? `Avec votre accès, je vous conseille deux sommiers ${largeurJumele[1]} × ${largeurJumele[2]} : ils se montent plus facilement. Le matelas reste un ${dimensionLisible(compo.dimension)}.`
+              : `Les deux vont très bien : deux sommiers se montent plus facilement dans un escalier étroit. Le matelas reste un ${dimensionLisible(compo.dimension)}.`}
+          </p>
+        </div>
+      )}
       {!sommier && !compo.gardeSommier && (
         <button
-          onClick={() => maj({ sommierRef: conseille.vue.ref, gardeSommier: false })}
+          onClick={() => maj({ sommierRef: conseille.vue.ref, sommierFormat: format, gardeSommier: false })}
           className="min-h-12 w-full rounded-full bg-navy px-6 text-[15px] font-medium text-ivory"
         >
           Ajouter le sommier {conseille.vue.nom} à mon lit
@@ -121,11 +167,15 @@ function EtapeSommier({ compo, o, aimeMoelleux, maj }: { compo: Compo; o: Option
         {o.sommiers.map((s) => (
           <CarteOption
             key={s.vue.ref}
-            vue={s.vue}
+            vue={vueFormat(s)}
             etiquette={s.role === "concu" ? "Le sommier conçu pour ce matelas" : `Aussi associé ${avecArticle(o.matelas.nom).replace(/^le /, "au ").replace(/^la /, "à la ").replace(/^l'/, "à l'")}`}
-            description={[s.confort && `Confort ${s.confort}`, s.hauteurCm && `${s.hauteurCm} cm`, s.vue.dimension && dimensionLisible(s.vue.dimension)].filter(Boolean).join(" · ")}
+            description={[s.confort && `Confort ${s.confort}`, s.hauteurCm && `${cm(s.hauteurCm)}`, vueFormat(s).dimension && dimensionLisible(vueFormat(s).dimension!)]
+              .filter(Boolean)
+              .join(" · ")}
             coche={compo.sommierRef === s.vue.ref}
-            onToggle={() => maj(compo.sommierRef === s.vue.ref ? { sommierRef: null, piedsRef: null } : { sommierRef: s.vue.ref, gardeSommier: false })}
+            onToggle={() =>
+              maj(compo.sommierRef === s.vue.ref ? { sommierRef: null, piedsRef: null } : { sommierRef: s.vue.ref, sommierFormat: format, gardeSommier: false })
+            }
           />
         ))}
         <p className="text-xs text-graphite">Garantie portée à 10 ans avec un sommier Epeda.</p>
@@ -167,7 +217,7 @@ function EtapeSommier({ compo, o, aimeMoelleux, maj }: { compo: Compo; o: Option
                   <CarteOption
                     key={p.vue.ref}
                     vue={{ ...p.vue, nom: p.vue.nom.replace(/^Pieds /, "").replace(/ \(jeu de 4\)$/, "") }}
-                    description={o.quantitePieds > 1 ? `${o.quantitePieds} jeux de 4 pieds` : "Jeu de 4 pieds"}
+                    description={sommier.deux ? "2 jeux de 4 pieds" : "Jeu de 4 pieds"}
                     prixEpeda
                     pastille={TEINTES_PIEDS[p.teinte] ?? "#8E8C88"}
                     coche={compo.piedsRef === p.vue.ref}
@@ -241,7 +291,7 @@ function EtapeTete({ compo, o, maj, allerA }: { compo: Compo; o: OptionsProjet; 
               <CarteOption
                 key={t.vue.ref}
                 vue={t.vue}
-                description={[t.vue.epaisseurCm && `${t.vue.epaisseurCm} cm d'épaisseur`, "120 cm de haut"].filter(Boolean).join(" · ")}
+                description={[t.vue.epaisseurCm && `${cm(t.vue.epaisseurCm)} d'épaisseur`, "120 cm de haut"].filter(Boolean).join(" · ")}
                 coche={compo.teteRef === t.vue.ref}
                 onToggle={() => maj({ teteRef: compo.teteRef === t.vue.ref ? null : t.vue.ref, pasDeTete: false })}
               />
@@ -249,8 +299,31 @@ function EtapeTete({ compo, o, maj, allerA }: { compo: Compo; o: OptionsProjet; 
           </div>
         </>
       )}
+      {compo.teteRef && compo.sommierRef && (
+        <div className="adl-entree flex flex-col gap-3">
+          <BulleAnne>
+            Votre lit est complet : on le monte jusque dans votre chambre, on l&apos;installe, et on repart avec l&apos;ancien. C&apos;est offert.
+          </BulleAnne>
+          <CarteCadeau titre="Livraison dans votre chambre, installation et reprise de l'ancien lit" valeur={prixLivraison(3)} offert="Offerte" />
+        </div>
+      )}
       {!compo.teteRef && !compo.pasDeTete && <Lien onClick={() => maj({ pasDeTete: true, teteRef: null })}>Pas de tête de lit</Lien>}
       {compo.pasDeTete && !compo.teteRef && <p className="text-sm text-graphite">Pas de tête de lit : c&apos;est noté.</p>}
+    </div>
+  );
+}
+
+// Une carte de cadeau, comme celle du protège-matelas : le nom, sa valeur, « offert ».
+function CarteCadeau({ titre, valeur, offert }: { titre: string; valeur: number; offert: string }) {
+  return (
+    <div className="ml-12 flex items-center gap-3 rounded-[20px] border border-gold bg-white p-4">
+      <Gift aria-hidden className="size-5 shrink-0 text-gold-deep" />
+      <div className="flex-1">
+        <p className="text-[15px] text-navy">{titre}</p>
+        <p className="text-xs text-graphite">
+          {euros(valeur)} → <b className="font-medium text-navy">{offert}</b>
+        </p>
+      </div>
     </div>
   );
 }
@@ -301,6 +374,7 @@ export function ModeProjet({
   options,
   etat,
   aimeMoelleux,
+  accesDifficile = false,
   retrait,
   onMaj,
   onQuestion,
@@ -312,6 +386,7 @@ export function ModeProjet({
   options: OptionsProjet;
   etat: EtatMonLit;
   aimeMoelleux: boolean;
+  accesDifficile?: boolean;
   retrait?: string | null;
   onMaj: (c: Partial<Compo>) => void;
   onQuestion: () => void;
@@ -353,7 +428,7 @@ export function ModeProjet({
           </div>
 
           {/* Les étapes : seule l'étape en cours affiche son nom ; les étapes faites affichent ✓ */}
-          <ol className="m-0 flex list-none items-center gap-2 p-0" aria-label="Étapes de votre lit">
+          <ol className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0" aria-label="Étapes de votre lit">
             {ETAPES.map((nom, i) => {
               const num = i + 1;
               const enCours = num === etape;
@@ -377,7 +452,7 @@ export function ModeProjet({
           </ol>
 
           <div key={etape} className="adl-entree">
-            {etape === 2 && <EtapeSommier compo={compo} o={options} aimeMoelleux={aimeMoelleux} maj={onMaj} />}
+            {etape === 2 && <EtapeSommier compo={compo} o={options} aimeMoelleux={aimeMoelleux} accesDifficile={accesDifficile} maj={onMaj} />}
             {etape === 3 && <EtapeColoris compo={compo} o={options} maj={onMaj} />}
             {etape === 4 && <EtapeTete compo={compo} o={options} maj={onMaj} allerA={allerA} />}
             {etape === 5 && <EtapeProtection compo={compo} o={options} maj={onMaj} />}
