@@ -7,6 +7,7 @@ import {
   HAUTEURS_PIEDS,
   PROTECTION_OFFERTE,
   SOMMIERS_ASSOCIES,
+  SOMMIERS_INFO,
   SOMMIERS_MOELLEUX,
   type OptionsProjet,
   type OptionSommier,
@@ -35,6 +36,8 @@ export function optionsProjet(matelasRef: string, dimension: string, aimeMoelleu
 
   let refs = SOMMIERS_ASSOCIES[matelasRef] ?? [];
   if (aimeMoelleux && refs.length === 2 && SOMMIERS_MOELLEUX.includes(refs[1])) refs = [refs[1], refs[0]];
+  // Le sommier à lattes toujours en premier (toutes collections).
+  refs = [...refs].sort((a, b) => Number(SOMMIERS_INFO[a]?.suspension === "ressorts") - Number(SOMMIERS_INFO[b]?.suspension === "ressorts"));
   const sommiers: OptionSommier[] = refs.flatMap((ref, i) => {
     const p = produitParRef(ref);
     const d = p && dimensionSommier(p, dim);

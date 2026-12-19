@@ -156,7 +156,7 @@ export function GarderMonLit({
 }: {
   connecte: boolean;
   enregistre: StatutEnregistrement;
-  onEnregistrer: () => Promise<void>;
+  onEnregistrer: () => Promise<unknown>;
   retour: string;
 }) {
   const [email, setEmail] = useState("");
@@ -200,11 +200,12 @@ export function GarderMonLit({
           onSubmit={async (e) => {
             e.preventDefault();
             setEtape("envoi");
-            await onEnregistrer(); // d'abord sur l'appareil : rien ne se perd
+            const projet = await onEnregistrer(); // d'abord sur l'appareil : rien ne se perd
+            // Le lit part avec la demande de lien : il rejoint le compte à l'ouverture du lien, sur tout appareil.
             const r = await fetch("/api/auth/lien", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ email, retour }),
+              body: JSON.stringify({ email, retour, projet: projet ?? undefined }),
             }).catch(() => null);
             const d = r ? await r.json().catch(() => ({})) : {};
             if (r?.ok) setEtape("envoye");
@@ -259,7 +260,7 @@ export function PanneauMonLit({
   enregistre: StatutEnregistrement;
   connecte: boolean;
   retour: string;
-  onEnregistrer: () => Promise<void>;
+  onEnregistrer: () => Promise<unknown>;
   onFermer: () => void;
 }) {
   const [edition, setEdition] = useState(false);

@@ -5,6 +5,7 @@
 // Au centre le choix d'Anne (filet or 2 px, « Le choix d'Anne »), d'un côté « Le même confort, moins cher »,
 // de l'autre « Si vous voulez vous faire plaisir ». Toucher une carte (ou glisser) la fait venir au centre.
 // Le matelas n'entre dans « Mon lit » qu'au toucher de « C'est celui-là ».
+import { Check } from "lucide-react";
 import { useRef, useState } from "react";
 import { avecArticle, euros, type VueProduit, cm } from "@/lib/vue-produit";
 import type { Deballe } from "@/lib/recommandation";
@@ -119,15 +120,23 @@ export function Eventail({
                 }
                 className={cn(
                   "adl-carte-eventail absolute left-1/2 top-0 flex w-[220px] -ml-[110px] flex-col overflow-hidden rounded-[20px] bg-white text-left",
-                  carte.role === "choix"
-                    ? "border-2 border-gold"
-                    : "border border-linen",
+                  // La carte au centre est celle qu'on choisit : bordure bleu nuit et coche pleine (19/12/2026, 15 h).
+                  auCentre ? "border-2 border-navy" : "border border-linen",
                 )}
                 style={{
                   transform: `translateX(${k * 104}px) translateY(${auCentre ? 0 : 14}px) rotate(${k * 6}deg) scale(${auCentre ? 1 : 0.88})`,
                   zIndex: auCentre ? 3 : 2 - Math.abs(k),
                 }}
               >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "absolute right-3 top-3 z-10 flex size-7 items-center justify-center rounded-full border",
+                    auCentre ? "border-navy bg-navy text-ivory" : "border-[#CFCAC0] bg-white",
+                  )}
+                >
+                  {auCentre && <Check className="size-4" strokeWidth={3} />}
+                </span>
                 {carte.p.photo ? (
                   <PhotoProduit
                     produit={carte.p}

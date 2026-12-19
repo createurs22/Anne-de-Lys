@@ -18,6 +18,7 @@ import {
   nomTissu,
   phraseSommier,
   sommierChoisi,
+  SOMMIERS_INFO,
   TISSUS,
   type Compo,
   type OptionsProjet,
@@ -52,8 +53,8 @@ function CarteOption({
       onClick={onToggle}
       aria-pressed={coche}
       className={cn(
-        "flex w-full items-stretch gap-3 overflow-hidden rounded-[20px] border bg-white p-2 text-left transition-colors",
-        coche ? "border-navy ring-1 ring-navy" : "border-linen"
+        "flex w-full items-stretch gap-3 overflow-hidden rounded-[20px] bg-white p-2 text-left transition-colors",
+        coche ? "border-2 border-navy" : "border border-linen"
       )}
     >
       {vue.photo ? (
@@ -84,10 +85,10 @@ function CarteOption({
             aria-hidden
             className={cn(
               "flex size-6 shrink-0 items-center justify-center rounded-full border",
-              coche ? "border-navy bg-navy text-ivory" : "border-linen"
+              coche ? "border-navy bg-navy text-ivory" : "border-[#CFCAC0] bg-white"
             )}
           >
-            {coche && <Check className="size-3.5" />}
+            {coche && <Check className="size-3.5" strokeWidth={3} />}
           </span>
         </span>
       </span>
@@ -169,7 +170,11 @@ function EtapeSommier({
             key={s.vue.ref}
             vue={vueFormat(s)}
             etiquette={s.role === "concu" ? "Le sommier conçu pour ce matelas" : `Aussi associé ${avecArticle(o.matelas.nom).replace(/^le /, "au ").replace(/^la /, "à la ").replace(/^l'/, "à l'")}`}
-            description={[s.confort && `Confort ${s.confort}`, s.hauteurCm && `${cm(s.hauteurCm)}`, vueFormat(s).dimension && dimensionLisible(vueFormat(s).dimension!)]
+            description={[
+              SOMMIERS_INFO[s.vue.ref]?.texte ?? (s.confort && `Confort ${s.confort}`),
+              s.hauteurCm && `${cm(s.hauteurCm)}`,
+              vueFormat(s).dimension && dimensionLisible(vueFormat(s).dimension!),
+            ]
               .filter(Boolean)
               .join(" · ")}
             coche={compo.sommierRef === s.vue.ref}
@@ -440,7 +445,7 @@ export function ModeProjet({
                     aria-label={`Étape ${num} : ${nom}${faites[num] ? ", faite" : ""}`}
                     className={cn(
                       "flex h-11 min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-3 text-sm",
-                      enCours ? "border-navy bg-navy text-ivory" : faites[num] ? "border-gold bg-white text-gold-deep" : "border-linen bg-white text-graphite"
+                      enCours ? "border-navy bg-navy text-ivory" : faites[num] ? "border-navy bg-white text-navy" : "border-linen bg-white text-graphite"
                     )}
                   >
                     {faites[num] && !enCours ? <Check className="size-4" aria-hidden /> : <span>{num}</span>}
@@ -469,8 +474,9 @@ export function ModeProjet({
                 MON LIT · {n} COUCHE{n > 1 ? "S" : ""} SUR 5
               </span>
               <span className="mt-1 flex gap-1" aria-hidden>
-                {COUCHES.map((c) => (
-                  <span key={c} className={cn("h-1 w-8 rounded-full", couches[c] ? "bg-gold" : "bg-linen")} title={c} />
+                {/* Les couches se remplissent dans l'ordre, de gauche à droite */}
+                {COUCHES.map((c, i) => (
+                  <span key={c} className={cn("h-1 w-8 rounded-full", i < n ? "bg-gold" : "bg-linen")} />
                 ))}
               </span>
             </span>

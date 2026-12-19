@@ -29,8 +29,22 @@ export const SOMMIERS_ASSOCIES: Record<string, string[]> = {
   "matelas-calliste": ["sommier-celeste", "sommier-univers"],
   "matelas-morphee": ["sommier-celeste", "sommier-univers"],
   "matelas-cassiopee": ["sommier-celeste", "sommier-univers"],
-  "matelas-lyrides": ["sommier-lunaire", "sommier-univers"],
-  "matelas-astree": ["sommier-lunaire", "sommier-univers"],
+  // Lyrides et Astrée (une face) : sommiers sans cuvette. Le sommier à lattes passe en premier (Alex, 19/12/2026, 15 h).
+  "matelas-lyrides": ["sommier-terrestre", "sommier-lunaire"],
+  "matelas-astree": ["sommier-terrestre", "sommier-lunaire"],
+};
+
+// Ce qu'est chaque sommier (catalogues Epeda 2025) : la description de chaque carte vient d'ici, jamais d'un autre modèle.
+// Terrestre = Céleste sans cuvette (lattes) ; Lunaire = Univers sans cuvette (ressorts).
+export const SOMMIERS_INFO: Record<string, { suspension: "lattes" | "ressorts"; texte: string }> = {
+  "sommier-suite": { suspension: "lattes", texte: "Lattes massives · confort ferme" },
+  "sommier-noyer": { suspension: "lattes", texte: "Lattes massives · confort ferme" },
+  "sommier-laiton": { suspension: "lattes", texte: "Lattes multiplis, 5 zones · confort moelleux" },
+  "sommier-rotin": { suspension: "lattes", texte: "Lattes multiplis, 3 zones · confort medium" },
+  "sommier-celeste": { suspension: "lattes", texte: "Lattes multiplis, 3 zones · confort medium" },
+  "sommier-terrestre": { suspension: "lattes", texte: "Lattes multiplis, 3 zones · confort medium · sans cuvette (le Céleste sans cuvette)" },
+  "sommier-univers": { suspension: "ressorts", texte: "Suspension à ressorts, 3 zones · confort équilibré" },
+  "sommier-lunaire": { suspension: "ressorts", texte: "Suspension à ressorts, 3 zones · confort équilibré · sans cuvette (l'Univers sans cuvette)" },
 };
 export const SOMMIERS_MOELLEUX = ["sommier-laiton", "sommier-rotin"];
 
@@ -213,11 +227,14 @@ export function cadeaux(c: Compo, o: OptionsProjet) {
 }
 
 export const COUCHES = ["Matelas", "Sommier", "Pieds", "Tête", "Protection"] as const;
+// Ce que compte chaque couche (19/12/2026, 15 h) : Matelas = le matelas choisi ; Sommier = un sommier Epeda ajouté ;
+// Pieds = rattachés au sommier (un sommier ajouté remplit aussi cette couche) ; Tête = une tête de lit ajoutée ;
+// Protection = le protège-matelas (offert avec le sommier, ou ajouté). Matelas + sommier + tête + protège = 5 sur 5.
 export function couchesRemplies(c: Compo) {
   return {
     Matelas: true,
     Sommier: !!c.sommierRef,
-    Pieds: !!(c.sommierRef && c.piedsRef),
+    Pieds: !!c.sommierRef,
     Tête: !!c.teteRef,
     Protection: !!(c.sommierRef || c.protection),
   } as Record<(typeof COUCHES)[number], boolean>;

@@ -125,6 +125,13 @@ export function AnneChat({
       const existant = projetId ? await lireProjet(projetId) : undefined;
       const enCours = lireEnCours();
       const reprendre = !nouvelle && enCours && enCours.messages.length && (conversationId ? enCours.id === conversationId : !premierMessage);
+      // Le lit composé d'un projet enregistré revient avec lui (autre appareil, navigation privée).
+      if (existant?.compo)
+        try {
+          if (!localStorage.getItem(`adl:compo:${existant.id}`)) localStorage.setItem(`adl:compo:${existant.id}`, JSON.stringify(existant.compo));
+        } catch {
+          /* stockage indisponible */
+        }
       const choix = existant
         ? { id: existant.id, messages: existant.messages, nom: existant.nom }
         : reprendre
@@ -305,8 +312,9 @@ function ChatAnne({
 
   const garderLeLit = async () => {
     if (!etat) return;
-    const r = await enregistrerProjet({ id: projetId, total, etat, messages, nom: nomLit || undefined });
+    const r = await enregistrerProjet({ id: projetId, total, etat, messages, nom: nomLit || undefined, compo: compo ?? undefined });
     setSauvegarde({ pour: etat, statut: !r ? "erreur" : r.enLigne ? "ok" : "local" });
+    return r?.projet ?? null;
   };
   // « Je vous garde votre lit ? » n'apparaît dans le chat qu'à deux moments : juste après le premier
   // « C'est celui-là » (un lit vient d'être choisi) et quand Anne l'appelle parce que le client va réfléchir.
@@ -409,6 +417,7 @@ function ChatAnne({
             matelas={options.matelas}
             onRetour={() => setVue("projet")}
             garder={carteGarder}
+            conversation={projetId}
             installation={{
               cochee: !!compo.installation,
               prix: prixInstallation(compo, options),

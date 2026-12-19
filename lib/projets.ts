@@ -13,6 +13,7 @@ export type ProjetEnregistre = {
   total: number;
   etat: EtatMonLit;
   messages: UIMessage[];
+  compo?: unknown; // le lit en cours de composition (mode projet), pour le retrouver sur un autre appareil
 };
 
 const CLE = "anne-de-lys:projets";

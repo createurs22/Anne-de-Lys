@@ -23,15 +23,31 @@ export function AvantPaiement({
   onRetour,
   garder,
   installation,
+  conversation,
 }: {
   etat: EtatMonLit;
   matelas: VueProduit;
   onRetour: () => void;
   // L'option « livraison dans votre chambre, installation et reprise », cochée par le client (sauf lit complet : offerte).
   installation?: { cochee: boolean; prix: number; offerte: boolean; onBasculer: () => void };
+  conversation?: string;
   garder: React.ReactNode; // « Je vous garde votre lit ? », en attendant le paiement en ligne
 }) {
-  const [paiement, setPaiement] = useState(false);
+  // Paiement Stripe en mode test : page hébergée par Stripe, aucun débit (19/12/2026, 15 h).
+  const [paiement, setPaiement] = useState<"repos" | "envoi" | "indisponible">("repos");
+  const [message, setMessage] = useState("");
+  const payer = async () => {
+    setPaiement("envoi");
+    const r = await fetch("/api/paiement", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ etat, conversation }),
+    }).catch(() => null);
+    const d = r ? await r.json().catch(() => ({})) : {};
+    if (r?.ok && d.url) return void (window.location.href = d.url);
+    setMessage(d.erreur ?? "Le paiement n'a pas pu démarrer. Réessayez dans un instant.");
+    setPaiement("indisponible");
+  };
   const lignes = etat.lignes.filter((l) => !estPiste(l));
   const total = totalMonLit(etat);
   const conseille = totalConseilleMonLit(etat);
@@ -133,12 +149,19 @@ export function AvantPaiement({
           </>
         )}
 
-        <button onClick={() => setPaiement(true)} className="min-h-12 w-full rounded-full bg-navy px-6 text-[15px] font-medium text-ivory">
-          Passer au paiement · {euros(total)}
+        <p className="rounded-2xl border border-navy px-4 py-2 text-center text-sm text-navy" role="note">
+          Paiement de démonstration : aucun débit
+        </p>
+        <button
+          onClick={payer}
+          disabled={paiement === "envoi"}
+          className="min-h-12 w-full rounded-full bg-navy px-6 text-[15px] font-medium text-ivory disabled:opacity-60"
+        >
+          {paiement === "envoi" ? "Un instant…" : `Passer au paiement · ${euros(total)}`}
         </button>
-        {paiement && (
+        {paiement === "indisponible" && (
           <div className="adl-entree flex flex-col gap-3">
-            <BulleAnne>Le paiement en ligne arrive très bientôt. En attendant, je vous garde votre lit : vous le retrouverez tel quel.</BulleAnne>
+            <BulleAnne>{message} En attendant, je vous garde votre lit : vous le retrouverez tel quel.</BulleAnne>
             {garder}
           </div>
         )}
