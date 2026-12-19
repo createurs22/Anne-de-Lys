@@ -78,7 +78,9 @@ for r in ws.iter_rows(min_row=5, values_only=True):
                                   "coloris": [], "prix": {}, "fabriqueEnFrance": cat in ("matelas", "sommier", "matelas_relaxation", "sommier_relaxation", "pack") and not (modele or "").upper().startswith(("AURORE", "ELITE")), "source": "Epeda"})
     d = desc.get(str(ean)) or desc.get("expo:" + str(ean))
     if d and (not p["description"] or len(d) > len(p["description"])): p["description"] = d
-    if coul and coul.strip() not in p["coloris"]: p["coloris"].append(re.sub(r"\s+", " ", coul.strip()).title())
+    # Bug du « 336 coloris » (19/12/2026) : on compare le nom NORMALISÉ, sinon chaque ligne du tarif ajoutait un doublon.
+    nom_coul = re.sub(r"\s+", " ", coul.strip()).title() if coul else None
+    if nom_coul and nom_coul not in p["coloris"]: p["coloris"].append(nom_coul)
     k = dim_key(inti, l, L, cat)
     p["prix"][k] = min(p["prix"].get(k, 10**9), round(float(prix)))
 
@@ -124,6 +126,11 @@ from photos_catalogue import ajouter_photos
 ajouter_photos(res)
 from details_catalogue import ajouter_details
 ajouter_details(res)
+# Vocabulaire des sommiers (Alex, 19/12/2026) : ferme, médium ou moelleux ; jamais « équilibré » (mot de matelas).
+for p in res:
+    if p["categorie"] in ("sommier", "sommier_relaxation"):
+        if p.get("confort") in ("équilibré", "medium"): p["confort"] = "médium"
+        if p.get("description"): p["description"] = re.sub(r"(?i)confort (équilibré|medium)", "confort médium", p["description"])
 json.dump(res, open(out, "w"), ensure_ascii=False, indent=0)
 c = collections.Counter(p["categorie"] for p in res)
 print(len(res), dict(c))

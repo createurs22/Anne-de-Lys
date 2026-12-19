@@ -14,6 +14,8 @@ import { consignesBudget } from "@/lib/budget";
 import { alignement } from "@/lib/serveur/alignement";
 import { differences, voisinsEventail, zonesDe } from "@/lib/serveur/eventail";
 import { produitParRef } from "@/lib/catalogue";
+import { libelleAjout } from "@/lib/piece";
+import { filtrerMonLit } from "@/lib/filtre-lit";
 import { INVITATION_CONJOINT } from "@/lib/fonctionnalites";
 import { CATALOGUE, normaliserDimension } from "@/lib/catalogue";
 import { compterPieces, prixLivraison, supplementChambreMemeJour } from "@/lib/livraison";
@@ -61,6 +63,19 @@ export async function POST(req: Request) {
       .filter(Boolean)
       .at(-1) ?? {};
 
+  // Rien n'entre dans « Mon lit » sans un clic du client sur un bouton qui nomme la pièce (19/12/2026, 23 h 30).
+  // Pièces autorisées : celles que le client a cliquées (métadonnée « ajouts » de ses messages), celles du mode projet,
+  // et celles déjà validées par le site dans un « Mon lit » précédent.
+  const autorisees = new Set<string>([
+    ...messages.filter((m) => m.role === "user").flatMap((m) => (m.metadata as { ajouts?: string[] } | undefined)?.ajouts ?? []),
+    ...(projet.success ? projet.data.lignes.map((l) => l.ref) : []),
+    ...messages
+      .flatMap((m) => m.parts)
+      .filter((p) => p.type === "tool-mettre_a_jour_mon_lit")
+      .flatMap((p) => (p as { output?: { etat?: EtatMonLit } }).output?.etat?.lignes.map((l) => l.ref) ?? []),
+  ]);
+  const filtrerLit = (etat: EtatMonLit) => filtrerMonLit(etat, autorisees);
+
   // Tenir sur la durée (test du 19/12/2026) : les règles « répondre d'abord » sont rappelées à la fin du contexte,
   // dans le dernier message du client, à chaque tour (et l'état du mode projet s'il est en cours).
   const modeles = await convertToModelMessages(messages);
@@ -79,7 +94,7 @@ export async function POST(req: Request) {
     messages: modeles,
     // Anne s'arrête dès qu'elle a posé sa question : le client répond en cliquant.
     // Elle s'arrête aussi après une présentation : le client répond avec les boutons de la présentation.
-    stopWhen: [isStepCount(8), hasToolCall("poser_question"), hasToolCall("choisir_confort"), hasToolCall("resumer_profil"), hasToolCall("presenter_recommandation"), hasToolCall("presenter_deballe")],
+    stopWhen: [isStepCount(8), hasToolCall("poser_question"), hasToolCall("choisir_confort"), hasToolCall("montrer_piece"), hasToolCall("resumer_profil"), hasToolCall("presenter_recommandation"), hasToolCall("presenter_deballe")],
     tools: {
       rechercher_produits: tool({
         description:
@@ -378,12 +393,38 @@ export async function POST(req: Request) {
           };
         },
       }),
+      montrer_piece: tool({
+        description:
+          "Montre au client UNE pièce du catalogue (photo, nom, prix) avec le bouton « J'ajoute la tête de lit Prestige à mon lit ». C'est la seule façon de faire entrer une pièce dans « Mon lit » : rien n'y entre sans ce clic. À utiliser quand le client demande d'ajouter une pièce (« ajoute la Prestige ») ou quand tu lui proposes une pièce.",
+        inputSchema: z.object({
+          ref: z.string().describe("Référence du produit dans le catalogue (rechercher_produits)"),
+          dimension: z.string().optional().describe("Dimension du lit, ex. 160x200"),
+          phrase: z.string().optional().describe("Une phrase courte qui nomme la pièce, catégorie avant le nom"),
+        }),
+        execute: async ({ ref, dimension, phrase }) => {
+          const p = produitParRef(ref);
+          if (!p) return { erreur: "Référence inconnue : refais rechercher_produits." };
+          const vue = vueParRef(ref, dimension ? normaliserDimension(dimension) : undefined);
+          if (!vue) return { erreur: "Référence inconnue : refais rechercher_produits." };
+          return { produit: vue, bouton: libelleAjout(p.categorie, p.nom), phrase: phrase ?? null };
+        },
+      }),
       mettre_a_jour_mon_lit: tool({
         description:
           "Met à jour le panneau « Mon lit » affiché au client. Envoyer l'état COMPLET du projet à chaque appel.",
         inputSchema: etatMonLit,
         // Les prix affichés viennent du catalogue (prix d'Anne et prix conseillé), pas du texte d'Anne.
-        execute: async (etat) => ({ ok: true, etat: corrigerEtat(etat) }),
+        execute: async (etat) => {
+          const filtre = filtrerLit(corrigerEtat(etat));
+          const refusees = etat.lignes.filter((l) => !filtre.lignes.some((f) => f.ref === l.ref)).map((l) => l.nom);
+          return {
+            ok: true,
+            etat: filtre,
+            ...(refusees.length
+              ? { note: `Non ajouté (le client ne l'a pas encore choisi par un clic) : ${refusees.join(", ")}. Montre la pièce avec montrer_piece.` }
+              : {}),
+          };
+        },
       }),
     },
   });

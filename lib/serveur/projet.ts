@@ -54,6 +54,7 @@ export function optionsProjet(matelasRef: string, dimension: string, aimeMoelleu
         confort: confortSommier(p),
         hauteurCm: hauteurSommier(p),
         coloris: [...new Set(p.coloris)],
+        collection: p.collection,
       },
     ];
   });
@@ -76,6 +77,7 @@ export function optionsProjet(matelasRef: string, dimension: string, aimeMoelleu
       vueDebord: p.prix[plusLarge] !== undefined ? { ...vueProduit(p, plusLarge), dimension: plusLarge } : undefined,
       coloris: [...new Set(p.coloris)],
       hauteurCm: Number(p.description?.match(/hauteur\s*:?\s*(\d+)/i)?.[1]) || null,
+      collection: p.collection,
     })
   );
 

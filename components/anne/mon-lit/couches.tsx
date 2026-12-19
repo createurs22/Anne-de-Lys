@@ -13,8 +13,12 @@ export const COUCHES = [
 
 export type CleCouche = (typeof COUCHES)[number]["cle"];
 
+// Jauge (19/12/2026, 23 h 30) : le segment « protection » n'existe que si le protège-matelas est offert ;
+// « X sur 5 » seulement quand le matelas est dans le lit (les cadeaux supposent le matelas).
 export function SchemaCouches({ presentes }: { presentes: Set<CleCouche> }) {
+  const segments = COUCHES.filter((c) => c.cle !== "protection" || presentes.has("protection"));
   const n = COUCHES.filter((c) => presentes.has(c.cle)).length;
+  const avecMatelas = presentes.has("matelas");
   return (
     <div className="flex flex-col gap-3.5 rounded-[20px] border border-linen bg-white px-[18px] pb-4 pt-5">
       <div aria-hidden className="relative h-[150px]">
@@ -38,17 +42,19 @@ export function SchemaCouches({ presentes }: { presentes: Set<CleCouche> }) {
           </>
         )}
       </div>
-      <div className="grid grid-cols-5 gap-1.5">
-        {COUCHES.map((c) => (
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${segments.length}, minmax(0, 1fr))` }}>
+        {segments.map((c) => (
           <div key={c.cle} className="flex flex-col gap-1.5">
             <span className={cn("h-[3px] rounded-sm transition-colors duration-500", presentes.has(c.cle) ? "bg-gold" : "bg-linen")} />
             <span className="text-[11px] text-graphite">{c.nom}</span>
           </div>
         ))}
       </div>
-      <p className="text-sm text-navy">
-        {n === 5 ? "Votre lit est complet : 5 couches sur 5." : `Votre lit prend forme : ${n} couche${n > 1 ? "s" : ""} sur 5.`}
-      </p>
+      {avecMatelas && (
+        <p className="text-sm text-navy">
+          {n === 5 ? "Votre lit est complet : 5 couches sur 5." : `Votre lit prend forme : ${n} couche${n > 1 ? "s" : ""} sur 5.`}
+        </p>
+      )}
     </div>
   );
 }

@@ -40,11 +40,11 @@ export const SOMMIERS_INFO: Record<string, { suspension: "lattes" | "ressorts"; 
   "sommier-suite": { suspension: "lattes", texte: "Lattes massives · confort ferme" },
   "sommier-noyer": { suspension: "lattes", texte: "Lattes massives · confort ferme" },
   "sommier-laiton": { suspension: "lattes", texte: "Lattes multiplis, 5 zones · confort moelleux" },
-  "sommier-rotin": { suspension: "lattes", texte: "Lattes multiplis, 3 zones · confort medium" },
-  "sommier-celeste": { suspension: "lattes", texte: "Lattes multiplis, 3 zones · confort medium" },
-  "sommier-terrestre": { suspension: "lattes", texte: "Lattes multiplis, 3 zones · confort medium · sans cuvette (le Céleste sans cuvette)" },
-  "sommier-univers": { suspension: "ressorts", texte: "Suspension à ressorts, 3 zones · confort équilibré" },
-  "sommier-lunaire": { suspension: "ressorts", texte: "Suspension à ressorts, 3 zones · confort équilibré · sans cuvette (l'Univers sans cuvette)" },
+  "sommier-rotin": { suspension: "lattes", texte: "Lattes multiplis, 3 zones · confort médium" },
+  "sommier-celeste": { suspension: "lattes", texte: "Lattes multiplis, 3 zones · confort médium" },
+  "sommier-terrestre": { suspension: "lattes", texte: "Lattes multiplis, 3 zones · confort médium · sans cuvette (le Céleste sans cuvette)" },
+  "sommier-univers": { suspension: "ressorts", texte: "Suspension à ressorts, 3 zones · confort médium" },
+  "sommier-lunaire": { suspension: "ressorts", texte: "Suspension à ressorts, 3 zones · confort médium · sans cuvette (l'Univers sans cuvette)" },
 };
 export const SOMMIERS_MOELLEUX = ["sommier-laiton", "sommier-rotin"];
 
@@ -71,10 +71,11 @@ export type OptionSommier = {
   confort: string | null;
   hauteurCm: number | null;
   coloris: string[];
+  collection: string;
 };
 export type OptionPieds = { vue: VueProduit; hauteur: number; teinte: string };
 // vueDebord : la même tête dans la largeur au-dessus (environ 10 cm de débord de chaque côté), quand elle existe.
-export type OptionTete = { vue: VueProduit; vueDebord?: VueProduit; coloris: string[]; hauteurCm: number | null };
+export type OptionTete = { vue: VueProduit; vueDebord?: VueProduit; coloris: string[]; hauteurCm: number | null; collection: string };
 export type OptionsProjet = {
   dimension: string;
   matelas: VueProduit;
@@ -156,7 +157,7 @@ export const nomTissu = (c: string) => TISSUS[c]?.nom ?? c;
 export function phraseSommier(matelas: string, s: OptionSommier, aimeMoelleux: boolean) {
   const confort = (s.confort ?? "").toLowerCase();
   const raison =
-    aimeMoelleux && /moelleux|medium/.test(confort)
+    aimeMoelleux && /moelleux|m[ée]dium/.test(confort)
       ? "Vous aimez le moelleux : c'est celui que je vous conseille."
       : !aimeMoelleux && /ferme/.test(confort)
         ? "Vous aimez le ferme : c'est celui que je vous conseille."
@@ -199,14 +200,16 @@ export function lignesProjet(c: Compo, o: OptionsProjet): LigneMonLit[] {
   if (pieds)
     lignes.push(
       ligne(pieds.vue, {
-        nom: `Pieds ${pieds.vue.nom.replace(/^Pieds /, "").replace(/ \(jeu de 4\)$/, "")}`,
+        // Deux sommiers : « 8 pieds (2 jeux de 4) », comptés dans le prix (19/12/2026, 23 h 30).
+        nom: `Pieds ${pieds.vue.nom.replace(/^Pieds /, "").replace(/ \(jeu de 4\)$/, "")}${sommier?.deux ? " · 8 pieds (2 jeux de 4)" : ""}`,
         quantite: sommier?.deux ? 2 : 1,
         prixConseille: null,
       })
     );
-  if (o.protection && (sommier || c.protection)) {
+  const avecMatelas = !!c.matelasRef;
+  if (o.protection && ((avecMatelas && sommier) || c.protection)) {
     lignes.push(
-      sommier
+      avecMatelas && sommier
         ? ligne(o.protection, { prixUnitaire: 0, prixConseille: null, offertAuLieuDe: o.protection.prix ?? undefined, envoi: 1 })
         : ligne(o.protection, { prixConseille: null, envoi: 1 })
     );
@@ -216,7 +219,7 @@ export function lignesProjet(c: Compo, o: OptionsProjet): LigneMonLit[] {
   // Jamais un ajout payant non choisi (vente à distance).
   const pieces = compterPieces(lignes);
   const prixLiv = prixLivraison(Math.max(1, pieces));
-  const offerte = !!(sommier && tete);
+  const offerte = !!(avecMatelas && sommier && tete);
   if (offerte || c.installation) {
     lignes.push({
       ref: REF_LIVRAISON,
@@ -243,7 +246,10 @@ export function prixInstallation(c: Compo, o: OptionsProjet) {
   return prixLivraison(compterPieces(lignesProjet({ ...c, installation: false }, o)));
 }
 
+// Les cadeaux supposent le matelas acheté ici (décision d'Alex, 19/12/2026, 19 h 37) :
+// protège-matelas offert = matelas + sommier ; livraison dans la chambre offerte = matelas + sommier + tête de lit.
 export function cadeaux(c: Compo, o: OptionsProjet) {
+  if (!c.matelasRef) return { acquis: [], prochain: null };
   const sommier = sommierChoisi(c, o);
   const tete = !!c.teteRef;
   const valeurProtection = o.protection?.prix ?? null;
@@ -266,10 +272,10 @@ export const COUCHES = ["Matelas", "Sommier", "Pieds", "Tête", "Protection"] as
 // Protection = le protège-matelas (offert avec le sommier, ou ajouté). Matelas + sommier + tête + protège = 5 sur 5.
 export function couchesRemplies(c: Compo) {
   return {
-    Matelas: true,
+    Matelas: !!c.matelasRef,
     Sommier: !!c.sommierRef,
     Pieds: !!(c.sommierRef && c.piedsRef),
     Tête: !!c.teteRef,
-    Protection: !!(c.sommierRef || c.protection),
+    Protection: !!((c.matelasRef && c.sommierRef) || c.protection),
   } as Record<(typeof COUCHES)[number], boolean>;
 }

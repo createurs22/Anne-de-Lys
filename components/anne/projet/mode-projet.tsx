@@ -371,6 +371,9 @@ function EtapePieds({ compo, o, maj }: PropsEtape) {
 
 function EtapeTete({ compo, o, maj }: PropsEtape) {
   const tete = teteChoisie(compo, o);
+  // Têtes de lit de la gamme du sommier : une tête Art Déco n'existe pas dans les tissus Dédicace, ni l'inverse.
+  const gamme = sommierChoisi(compo, o)?.collection;
+  const tetes = gamme ? o.tetes.filter((t) => t.collection === gamme) : o.tetes;
   const debordPossible = !!o.tetes.find((t) => t.vue.ref === compo.teteRef)?.vueDebord;
   const complet = !!(tete && compo.sommierRef);
   const valeurLivraison = prixLivraison(3);
@@ -378,7 +381,7 @@ function EtapeTete({ compo, o, maj }: PropsEtape) {
     <div className="flex flex-col gap-4">
       <BulleAnne>Une tête de lit finit la chambre. Elle repose au sol ou se fixe au mur.</BulleAnne>
       <div className="flex flex-col gap-2">
-        {o.tetes.map((t) => (
+        {tetes.map((t) => (
           <CarteOption
             key={t.vue.ref}
             vue={compo.teteRef === t.vue.ref && tete ? tete.vue : t.vue}
@@ -538,9 +541,11 @@ function MonLitQuiSeConstruit({
     />
   );
   const [profilOuvert, setProfilOuvert] = useState(false);
+  // Le segment « protection » seulement si le protège-matelas est offert (19/12/2026, 23 h 30).
+  const segments = COUCHES.filter((c) => c !== "Protection" || couches.Protection);
   const derniere = [...COUCHES].reverse().find((c) => c !== "Protection" && couches[c]) ?? "Matelas";
   // Le cadeau du protège-matelas monte dans la barre quand le sommier entre dans le lit.
-  const cadeau = sommier ? (
+  const cadeau = sommier && compo.matelasRef ? (
     <p key={sommier.vue.ref} className="adl-cadeau flex items-center gap-1.5 px-1 text-xs text-navy">
       <Gift aria-hidden className="size-3.5 text-gold-deep" /> Protège-matelas · offert
     </p>
@@ -553,7 +558,8 @@ function MonLitQuiSeConstruit({
           <span className="min-w-0 flex-1">
             <span className="block text-[11px] font-medium tracking-[0.16em] text-gold-deep">VOTRE LIT PREND FORME</span>
             <span className="block text-sm text-navy">
-              {derniere} · {n} sur 5
+              {derniere}
+              {compo.matelasRef ? ` · ${n} sur 5` : ""}
             </span>
           </span>
           <span className="text-right text-[15px] font-medium text-navy">{euros(total)}</span>
@@ -565,8 +571,8 @@ function MonLitQuiSeConstruit({
     <div className="flex flex-col gap-3 rounded-[20px] border border-linen bg-white p-4">
       <p className="text-[11px] font-medium tracking-[0.16em] text-gold-deep">VOTRE LIT PREND FORME</p>
       {dessin}
-      <div className="grid grid-cols-5 gap-1.5">
-        {COUCHES.map((c) => (
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${segments.length}, minmax(0, 1fr))` }}>
+        {segments.map((c) => (
           <div key={c} className="flex flex-col gap-1">
             <span className={cn("h-[3px] rounded-sm transition-colors duration-500", couches[c] ? "bg-gold" : "bg-linen")} />
             <span className="text-[11px] text-graphite">{c}</span>

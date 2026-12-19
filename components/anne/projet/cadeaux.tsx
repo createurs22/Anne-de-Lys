@@ -8,6 +8,8 @@ import { cadeaux, type Compo, type OptionsProjet } from "@/lib/projet";
 
 export function Cadeaux({ compo, options, retrait }: { compo: Compo; options: OptionsProjet; retrait?: string | null }) {
   const { acquis, prochain } = cadeaux(compo, options);
+  // Sans matelas acheté ici : aucun cadeau, et la jauge ne s'affiche pas.
+  if (!compo.matelasRef) return null;
   return (
     <div className="flex flex-col gap-1.5" aria-live="polite">
       {acquis.map((c) => (

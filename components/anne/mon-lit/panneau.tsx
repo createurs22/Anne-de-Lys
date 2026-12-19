@@ -89,7 +89,7 @@ function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
           {(ETIQUETTE[ligne.categorie] ?? ligne.categorie).toUpperCase()}
         </span>
         <span className="text-[15px] font-medium text-navy">
-          {ligne.quantite > 1 ? `${ligne.quantite} × ` : ""}
+          {ligne.quantite > 1 && ligne.categorie !== "pieds" ? `${ligne.quantite} × ` : ""}
           {ligne.nom}
         </span>
         {ligne.dimension && <span className="text-xs text-graphite">{dimensionLisible(ligne.dimension)} cm</span>}

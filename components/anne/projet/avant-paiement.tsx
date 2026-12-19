@@ -42,6 +42,8 @@ export function AvantPaiement({
   const [paiement, setPaiement] = useState<"repos" | "envoi" | "indisponible">("repos");
   const [message, setMessage] = useState("");
   const payer = async () => {
+    // Aucune commande sans coordonnées relues (19/12/2026, 23 h 30) : le serveur refuse aussi.
+    if (!coordonnees?.relu) return onModifierCoordonnees?.();
     setPaiement("envoi");
     const r = await fetch("/api/paiement", {
       method: "POST",
@@ -84,7 +86,7 @@ export function AvantPaiement({
             <li key={l.ref} className="flex items-start justify-between gap-4 py-3">
               <div className="min-w-0">
                 <p className="text-[15px] text-navy">
-                  {(l.quantite ?? 1) > 1 ? `${l.quantite} × ` : ""}
+                  {(l.quantite ?? 1) > 1 && l.categorie !== "pieds" ? `${l.quantite} × ` : ""}
                   {l.nom}
                 </p>
                 {l.dimension && l.categorie !== "service" && <p className="text-xs text-graphite">{dimensionLisible(l.dimension)}</p>}
@@ -206,7 +208,7 @@ export function AvantPaiement({
         </p>
         <button
           onClick={payer}
-          disabled={paiement === "envoi"}
+          disabled={paiement === "envoi" || !coordonnees?.relu}
           className="min-h-12 w-full rounded-full bg-navy px-6 text-[15px] font-medium text-ivory disabled:opacity-60"
         >
           {paiement === "envoi" ? "Un instant…" : `Passer au paiement · ${euros(total)}`}

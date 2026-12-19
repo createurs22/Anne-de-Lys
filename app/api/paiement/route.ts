@@ -2,6 +2,7 @@
 import { etatAffiche } from "@/lib/mon-lit";
 import { lignesAPayer, stripeTest } from "@/lib/serveur/paiement";
 import { coordonnees } from "@/lib/coordonnees";
+import { zoneDe } from "@/lib/livraison-config";
 import { corrigerEtat } from "@/lib/serveur/produits";
 import { creerCommande, majCommande } from "@/lib/serveur/commande";
 
@@ -22,6 +23,7 @@ export async function POST(req: Request) {
     // La fiche commande : lit + coordonnées + consentement (les coordonnées viennent avant le paiement).
     const co = coordonnees.safeParse(corps.coordonnees);
     if (!co.success) return Response.json({ erreur: "Il manque vos coordonnées de livraison." }, { status: 400 });
+    if (!zoneDe(co.data.codePostal)) return Response.json({ erreur: "Je ne livre pas encore les îles, j'en suis désolée." }, { status: 400 });
     const commande = await creerCommande(corrigerEtat(etat.data), co.data, corps.conversation);
     const c = typeof corps.conversation === "string" ? encodeURIComponent(corps.conversation) : "";
     const session = await stripe.checkout.sessions.create({

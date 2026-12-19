@@ -19,6 +19,7 @@ import { EnvoiRecap } from "@/components/anne/recap/envoi-recap";
 import type { Deballe, Presentation, Recommandation } from "@/lib/recommandation";
 import { DeballeAnne } from "@/components/anne/deballe/deballe";
 import { type VueProduit } from "@/lib/vue-produit";
+import { CarteProduit } from "@/components/anne/carte-produit";
 import { PresentationRecommandation } from "@/components/anne/reco/recommandation";
 import { ModeProjet } from "@/components/anne/projet/mode-projet";
 import { SelecteurConfort } from "@/components/anne/selecteur-confort";
@@ -54,20 +55,23 @@ const estLeSoir = () => {
   return h >= 20 || h < 5;
 };
 
+// Le dernier message ne montre rien au client : ni texte, ni question, ni carte.
+const VISIBLES = ["tool-poser_question", "tool-montrer_piece", "tool-choisir_confort", "tool-resumer_profil", "tool-presenter_deballe", "tool-presenter_recommandation", "tool-proposer_garder_lit"];
+function silence(messages: UIMessage[]) {
+  const m = messages.at(-1);
+  if (!m) return false;
+  if (m.role === "user") return true;
+  return !m.parts.some((p) => (p.type === "text" && p.text.trim()) || VISIBLES.includes(p.type));
+}
+
 // Le dernier état de « Mon lit » envoyé par Anne.
 function dernierEtat(messages: UIMessage[]): EtatMonLit | undefined {
   for (let i = messages.length - 1; i >= 0; i--) {
     const parts = messages[i].parts;
     for (let j = parts.length - 1; j >= 0; j--) {
       const part = parts[j] as { type: string; state?: string; input?: unknown; output?: { etat?: EtatMonLit } };
-      if (
-        part.type === "tool-mettre_a_jour_mon_lit" &&
-        (part.state === "input-available" || part.state === "output-available") &&
-        part.input
-      ) {
-        // Les prix revérifiés par le site (prix d'Anne et prix conseillé) dès qu'ils sont là.
-        return part.output?.etat ?? (part.input as EtatMonLit);
-      }
+      // Seulement l'état revérifié par le site (prix du catalogue, et aucune pièce sans le clic du client).
+      if (part.type === "tool-mettre_a_jour_mon_lit" && part.state === "output-available" && part.output?.etat) return part.output.etat;
     }
   }
   return undefined;
@@ -323,11 +327,12 @@ function ChatAnne({
   const total = totalMonLit(etat);
   const occupe = status === "submitted" || status === "streaming";
 
-  const envoyer = (texte: string) => {
+  const envoyer = (texte: string, ajouts?: string[]) => {
     const t = texte.trim();
     if (!t || occupe) return;
     // Anne reçoit l'état du lit composé en mode projet, pour répondre sans le redemander.
-    sendMessage({ text: t }, etatCompose ? { body: { projet: etatCompose } } : undefined);
+    // « ajouts » : la pièce que le client vient de choisir d'un clic (seule façon d'entrer dans « Mon lit »).
+    sendMessage({ text: t, ...(ajouts?.length ? { metadata: { ajouts } } : {}) }, etatCompose ? { body: { projet: etatCompose } } : undefined);
     setRepris(false);
     setSaisie("");
     setPrecision(false);
@@ -382,7 +387,7 @@ function ChatAnne({
   // « C'est celui-là » : le matelas entre dans « Mon lit » et le mode projet démarre (19/12/2026, 1 h 25).
   // Sans dimension connue (ancienne présentation), on laisse Anne confirmer le choix.
   const choisirProduit = (p: VueProduit) => {
-    if (!p.dimension) return envoyer(`C'est celui-là : le ${p.nom}.`);
+    if (!p.dimension) return envoyer(`C'est celui-là : le ${p.nom}.`, [p.ref]);
     setCompo({ matelasRef: p.ref, dimension: p.dimension, etape: 2 });
     setRetrait(null);
     setVue("projet");
@@ -435,11 +440,11 @@ function ChatAnne({
             onMaj={majCompo}
             onQuestion={() => poserQuestion()}
             onChangerTaille={() => poserQuestion("Je voudrais changer la taille de mon lit.")}
-            onCommander={() => setVue(coord?.valide ? "paiement" : "livraison")}
+            onCommander={() => setVue(coord?.valide?.relu ? "paiement" : "livraison")}
             onOuvrirMonLit={() => setPanneauOuvert(true)}
           />
         </section>
-      ) : compo && options && etatCompose && vue === "livraison" ? (
+      ) : compo && options && etatCompose && (vue === "livraison" || (vue === "paiement" && !coord?.valide?.relu)) ? (
         <section className="flex min-w-0 flex-1 flex-col">
           <ParcoursLivraison
             installation={!!(compo.installation || (compo.sommierRef && compo.teteRef))}
@@ -450,6 +455,7 @@ function ChatAnne({
             }}
             initial={coord?.valide ?? coord?.brouillon}
             onRetour={() => setVue("projet")}
+            onGarder={() => setPanneauOuvert(true)}
             onBrouillon={(b) => majCoord({ brouillon: b })}
             onTermine={(c) => {
               majCoord({ valide: c });
@@ -466,7 +472,7 @@ function ChatAnne({
             garder={carteGarder}
             coordonnees={coord?.valide}
             onModifierCoordonnees={() => {
-              majCoord({ brouillon: coord?.valide });
+              majCoord({ brouillon: coord?.valide ? { ...coord.valide, relu: undefined } : undefined });
               setVue("livraison");
             }}
             conversation={projetId}
@@ -557,6 +563,29 @@ function ChatAnne({
                               onChoisir={envoyer}
                               onPreciser={preciser}
                             />
+                          );
+                        }
+                        if (p.type === "tool-montrer_piece") {
+                          const o = (p as { state?: string; output?: { produit?: VueProduit; bouton?: string; phrase?: string | null } }).output;
+                          if (!o?.produit || !o.bouton) return null;
+                          const deja = (dernierEtat(messages)?.lignes ?? []).some((l) => l.ref === o.produit!.ref);
+                          const active = idx === messages.length - 1 && !occupe && !deja;
+                          return (
+                            <div key={i} className="ml-12 flex max-w-sm flex-col gap-3">
+                              {o.phrase && <p className="text-[15px] text-graphite">{o.phrase}</p>}
+                              <CarteProduit produit={o.produit} />
+                              {deja ? (
+                                <p className="text-sm text-graphite">Dans votre lit.</p>
+                              ) : (
+                                <button
+                                  disabled={!active}
+                                  onClick={() => envoyer(`${o.bouton}.`, [o.produit!.ref])}
+                                  className="min-h-12 rounded-full bg-navy px-6 text-[15px] font-medium text-ivory disabled:opacity-50"
+                                >
+                                  {o.bouton}
+                                </button>
+                              )}
+                            </div>
                           );
                         }
                         if (p.type === "tool-choisir_confort") {
@@ -678,6 +707,15 @@ function ChatAnne({
                 )
               )}
 
+              {/* Anne s'est tue (test du 19/12, 19 h : « J'ai acheté un matelas chez Emma ») : jamais de silence sans issue. */}
+              {!error && status === "ready" && silence(messages) && (
+                <div className="rounded-xl border border-linen bg-ivory px-4 py-3 text-sm text-graphite">
+                  Anne n&apos;a pas terminé sa réponse.{" "}
+                  <button onClick={() => regenerate()} className="min-h-11 text-navy underline underline-offset-4">
+                    Lui redemander
+                  </button>
+                </div>
+              )}
               {error && (
                 <div className="rounded-xl border border-linen bg-ivory px-4 py-3 text-sm text-graphite">
                   Anne n&apos;a pas pu répondre. Vérifiez votre connexion, puis{" "}

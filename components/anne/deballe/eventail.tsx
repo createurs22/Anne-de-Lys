@@ -131,14 +131,19 @@ export function Eventail({
                 }
                 className={cn(
                   "adl-carte-eventail absolute left-1/2 top-0 flex w-[220px] -ml-[110px] flex-col overflow-hidden rounded-[20px] bg-white text-left",
-                  // La carte au centre est celle qu'on choisit : bordure bleu nuit et coche pleine (19/12/2026, 15 h).
-                  auCentre ? "border-2 border-navy" : "border border-linen",
+                  // Le choix d'Anne garde toujours son liseré or ; la sélection du client est un liseré bleu nuit
+                  // avec une coche pleine : sur le choix d'Anne, le bleu se pose juste à l'intérieur de l'or (19/12/2026, 23 h 30).
+                  carte.role === "choix" ? "border-2 border-gold" : "border border-linen",
+                  auCentre && carte.role !== "choix" && "border-2 border-navy",
                 )}
                 style={{
                   transform: `translateX(${k * 104}px) translateY(${auCentre ? 0 : 14}px) rotate(${k * 6}deg) scale(${auCentre ? 1 : 0.88})`,
                   zIndex: auCentre ? 3 : 2 - Math.abs(k),
                 }}
               >
+                {auCentre && carte.role === "choix" && (
+                  <span aria-hidden className="pointer-events-none absolute inset-0 z-20 rounded-[18px] ring-2 ring-inset ring-navy" />
+                )}
                 <span
                   aria-hidden
                   className={cn(

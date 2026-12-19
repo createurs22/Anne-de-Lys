@@ -13,6 +13,7 @@ import { FleurDeLys } from "@/components/anne/prix-anne";
 
 export type Prerempli = { email?: string; acces?: string; residenceSecondaire?: boolean };
 type Brouillon = Partial<Coordonnees> & { codePostal?: string };
+type Saisie = Omit<Coordonnees, "relu">;
 
 function IconeEngagement({ i }: { i: Engagement["icone"] }) {
   const p = { fill: "none", stroke: "#162442", strokeWidth: 1.5, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -165,7 +166,7 @@ function Bloc({ titre, sousTitre, children, note }: { titre: string; sousTitre: 
   );
 }
 
-const CHAMPS_OBLIGATOIRES: Champ[] = ["prenom", "nom", "email", "telephone", "adresse", "codePostal", "ville"];
+const CHAMPS_OBLIGATOIRES: Champ[] = ["prenom", "nom", "email", "telephone", "adresse", "codePostal", "ville", "etage"];
 
 function CarteCoordonnees({
   initial,
@@ -176,7 +177,7 @@ function CarteCoordonnees({
   initial: Brouillon;
   prerempli: Prerempli;
   ouvrirSur?: "chambre";
-  onValider: (c: Coordonnees) => void;
+  onValider: (c: Saisie) => void;
 }) {
   const [v, setV] = useState<Brouillon>(() => ({
     facturationIdentique: true,
@@ -186,6 +187,7 @@ function CarteCoordonnees({
     motLivreurs: initial.motLivreurs ?? prerempli.acces ?? "",
   }));
   const [erreurs, setErreurs] = useState<Partial<Record<Champ, string | null>>>({});
+  const [erreurAsc, setErreurAsc] = useState(false);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const chambre = useRef<HTMLDivElement>(null);
   const maj = (k: keyof Brouillon, val: unknown) => setV((x) => ({ ...x, [k]: val }));
@@ -205,9 +207,9 @@ function CarteCoordonnees({
 
   const valider = () => {
     const errs = Object.fromEntries(CHAMPS_OBLIGATOIRES.map((c) => [c, erreurChamp(c, String(v[c] ?? ""))])) as Record<Champ, string | null>;
-    errs.etage = erreurChamp("etage", v.etage ?? "");
     setErreurs(errs);
-    const premier = Object.entries(errs).find(([, e]) => e)?.[0];
+    setErreurAsc(!v.ascenseur);
+    const premier = Object.entries(errs).find(([, e]) => e)?.[0] ?? (!v.ascenseur ? "asc-oui" : undefined);
     if (premier) return document.getElementById(`co-${premier}`)?.focus();
     onValider({
       prenom: v.prenom!.trim(),
@@ -218,8 +220,8 @@ function CarteCoordonnees({
       complement: v.complement?.trim() ?? "",
       codePostal: v.codePostal!,
       ville: v.ville!.trim(),
-      etage: v.etage?.trim() ?? "",
-      ascenseur: v.ascenseur,
+      etage: v.etage!.trim(),
+      ascenseur: v.ascenseur!,
       codeAcces: v.codeAcces?.trim() ?? "",
       motLivreurs: v.motLivreurs?.trim() ?? "",
       facturationIdentique: v.facturationIdentique ?? true,
@@ -320,16 +322,28 @@ function CarteCoordonnees({
                 {(["oui", "non"] as const).map((x) => (
                   <button
                     key={x}
+                    id={`co-asc-${x}`}
                     type="button"
                     role="radio"
                     aria-checked={v.ascenseur === x}
-                    onClick={() => maj("ascenseur", x)}
-                    className={cn("h-[46px] rounded-xl border text-sm", v.ascenseur === x ? "border-navy bg-navy text-ivory" : "border-linen bg-white text-navy")}
+                    onClick={() => {
+                      maj("ascenseur", x);
+                      setErreurAsc(false);
+                    }}
+                    className={cn(
+                      "h-[46px] rounded-xl border text-sm",
+                      v.ascenseur === x ? "border-navy bg-navy text-ivory" : erreurAsc ? "border-gold-deep bg-white text-navy" : "border-linen bg-white text-navy"
+                    )}
                   >
                     {x === "oui" ? "Oui" : "Non"}
                   </button>
                 ))}
               </div>
+              {erreurAsc && (
+                <p className="flex items-center gap-1.5 text-xs text-graphite" role="alert">
+                  <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-gold-deep" /> Oui ou non ?
+                </p>
+              )}
             </div>
           </div>
           <Champ_ id="co-acces" libelle="Code d'accès ou interphone" valeur={v.codeAcces ?? ""} onChange={(x) => maj("codeAcces", x)} />
@@ -410,6 +424,7 @@ export function ParcoursLivraison({
   prerempli,
   initial,
   onRetour,
+  onGarder,
   onBrouillon,
   onTermine,
 }: {
@@ -417,6 +432,7 @@ export function ParcoursLivraison({
   prerempli: Prerempli;
   initial?: Brouillon;
   onRetour: () => void;
+  onGarder: () => void;
   onBrouillon: (b: Brouillon) => void;
   onTermine: (c: Coordonnees) => void;
 }) {
@@ -424,7 +440,7 @@ export function ParcoursLivraison({
   const [cpEnvoye, setCpEnvoye] = useState(initial?.codePostal ?? "");
   const [ville, setVille] = useState<string | null>(initial?.ville ?? null);
   const [phase, setPhase] = useState<Phase>(initial?.codePostal ? (initial.prenom ? "relecture" : "carte") : "cp");
-  const [coords, setCoords] = useState<Coordonnees | null>(initial?.prenom ? (initial as Coordonnees) : null);
+  const [coords, setCoords] = useState<Saisie | null>(initial?.prenom ? (initial as Saisie) : null);
   const fin = useRef<HTMLDivElement>(null);
   useEffect(() => {
     fin.current?.scrollIntoView({ block: "end", behavior: "smooth" });
@@ -487,11 +503,26 @@ export function ParcoursLivraison({
           <>
             <BulleClient>{cpEnvoye}</BulleClient>
             <BulleAnne>{phraseZone(cpEnvoye, ville)}</BulleAnne>
-            {horsZone && <p className="ml-12 text-xs text-graphite">L&apos;équipe est prévenue : je reviens vers vous après la commande.</p>}
+            {horsZone && (
+              <div className="ml-12 flex flex-wrap items-center gap-4">
+                <button onClick={onGarder} className="min-h-12 rounded-full bg-navy px-6 text-[15px] font-medium text-ivory">
+                  Oui, gardez-moi mon lit
+                </button>
+                <button
+                  onClick={() => {
+                    setCpEnvoye("");
+                    setPhase("cp");
+                  }}
+                  className="min-h-11 text-sm text-gold-deep underline underline-offset-4"
+                >
+                  Changer de code postal
+                </button>
+              </div>
+            )}
           </>
         )}
 
-        {(phase === "carte" || phase === "corriger") && (
+        {!horsZone && (phase === "carte" || phase === "corriger") && (
           <>
             {phase === "corriger" && (
               <>
@@ -513,11 +544,11 @@ export function ParcoursLivraison({
           </>
         )}
 
-        {phase === "relecture" && coords && (
+        {!horsZone && phase === "relecture" && coords && (
           <>
             <BulleAnne>{phraseRelecture(coords)}</BulleAnne>
             <div className="ml-12 flex flex-wrap items-center gap-4">
-              <button onClick={() => onTermine(coords)} className="min-h-12 rounded-full bg-navy px-6 text-[15px] font-medium text-ivory">
+              <button onClick={() => onTermine({ ...coords, relu: true })} className="min-h-12 rounded-full bg-navy px-6 text-[15px] font-medium text-ivory">
                 Oui, c&apos;est juste
               </button>
               <button onClick={() => setPhase("corriger")} className="min-h-11 text-sm text-gold-deep underline underline-offset-4">

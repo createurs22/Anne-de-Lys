@@ -6,13 +6,14 @@ export const coordonnees = z.object({
   prenom: z.string().trim().min(1).max(60),
   nom: z.string().trim().min(1).max(60),
   email: z.string().trim().email().max(120),
-  telephone: z.string().trim().max(20),
+  telephone: z.string().trim().max(20).refine((t) => telMobile(t), "Téléphone mobile invalide"),
   adresse: z.string().trim().min(3).max(160),
   complement: z.string().trim().max(120).optional().default(""),
   codePostal: z.string().regex(/^\d{5}$/),
   ville: z.string().trim().min(1).max(80),
-  etage: z.string().trim().max(3).optional().default(""),
-  ascenseur: z.enum(["oui", "non"]).optional(),
+  // Aucune commande sans coordonnées complètes et relues (19/12/2026, 23 h 30) : étage et ascenseur obligatoires.
+  etage: z.string().trim().min(1).max(3),
+  ascenseur: z.enum(["oui", "non"]),
   codeAcces: z.string().trim().max(60).optional().default(""),
   motLivreurs: z.string().trim().max(500).optional().default(""),
   facturationIdentique: z.boolean().default(true),
@@ -21,6 +22,7 @@ export const coordonnees = z.object({
     .optional(),
   nouvelles: z.boolean().default(false), // jamais lié à la commande
   nouvellesLe: z.string().optional(), // date du consentement
+  relu: z.literal(true), // le client a répondu « Oui, c'est juste » à la relecture
 });
 export type Coordonnees = z.infer<typeof coordonnees>;
 
@@ -32,6 +34,9 @@ export function normaliserTel(t: string) {
   return s;
 }
 export const telValide = (t: string) => /^0[1-9]\d{8}$/.test(normaliserTel(t));
+export function telMobile(t: string) {
+  return /^0[67]\d{8}$/.test(normaliserTel(t));
+}
 
 export type Champ = "prenom" | "nom" | "email" | "telephone" | "adresse" | "codePostal" | "ville" | "etage";
 export function erreurChamp(champ: Champ, v: string): string | null {
@@ -45,9 +50,8 @@ export function erreurChamp(champ: Champ, v: string): string | null {
       return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s) ? null : "Cet e-mail semble incomplet.";
     case "telephone": {
       const n = normaliserTel(s);
-      if (!n) return "Il manque votre numéro.";
       if (/^0\d{8}$/.test(n)) return "Il manque un chiffre à votre numéro.";
-      return telValide(n) ? null : "Ce numéro semble incomplet.";
+      return telMobile(n) ? null : "Un numéro de portable, s'il vous plaît : le livreur vous appellera.";
     }
     case "adresse":
       if (!s) return "Il manque votre adresse.";
@@ -57,7 +61,7 @@ export function erreurChamp(champ: Champ, v: string): string | null {
     case "ville":
       return s ? null : "Il manque la ville.";
     case "etage":
-      return !s || /^\d{1,2}$/.test(s) || /^rdc$/i.test(s) ? null : "Indiquez l'étage en chiffres (0 pour le rez-de-chaussée).";
+      return /^\d{1,2}$/.test(s) || /^rdc$/i.test(s) ? null : "Indiquez l'étage en chiffres (0 pour le rez-de-chaussée).";
   }
 }
 
