@@ -398,10 +398,12 @@ export function DeballeAnne({
         setVus((v) => v + 1);
         setPhase("ecrit");
       },
-      courant.visuel === "revelation" ? 1200 : attente(courant)
+      // Le client vient de toucher le bouton de la pause (« Continuer »…) : la suite arrive tout de suite,
+      // sans attendre le temps de lecture du message (test d'Alex du 20/12/2026, 1 h 43 : « ça bug encore »).
+      courant.visuel === "revelation" ? 1200 : courant.pause && pausesPassees.has(courant.pause) ? 400 : attente(courant)
     );
     return () => clearTimeout(t);
-  }, [courant, phase, vus, total, enAttente, pause, regard]);
+  }, [courant, phase, vus, total, enAttente, pause, regard, pausesPassees]);
 
   const avancer = (p: string) => setPausesPassees((s) => new Set(s).add(p));
   // Le bas de la fiche ne compte qu'une fois le lever de rideau joué (2 s), pour une fiche qui tient dans l'écran.

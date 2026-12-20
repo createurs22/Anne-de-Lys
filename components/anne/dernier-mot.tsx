@@ -181,7 +181,7 @@ export function JeCherche({ motsClient }: { motsClient?: string }) {
         {n >= PHRASE.length && (
           <span className="ml-1 inline-flex gap-1 align-middle">
             {[0, 1, 2].map((i) => (
-              <span key={i} className="adl-point inline-block size-1.5 rounded-full bg-gold" style={{ animationDelay: `${i * 160}ms` }} />
+              <span key={i} className="adl-respire-point inline-block size-1.5 rounded-full bg-gold" style={{ animationDelay: `${i * 160}ms` }} />
             ))}
           </span>
         )}

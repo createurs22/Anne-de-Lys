@@ -142,9 +142,9 @@
 @media (prefers-reduced-motion: reduce) { .adl-anneau, .adl-souligne::after, .adl-fleche { animation: none; } }
 
 /* « Je cherche votre lit » : trois points or qui respirent trois fois. */
-@keyframes adl-point { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
-.adl-point { animation: adl-point 700ms ease-in-out 3 both; }
-@media (prefers-reduced-motion: reduce) { .adl-point { animation: none; opacity: 1; } }
+@keyframes adl-respire-point { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+.adl-respire-point { animation: adl-respire-point 700ms ease-in-out 3 both; }
+@media (prefers-reduced-motion: reduce) { .adl-respire-point { animation: none; opacity: 1; } }
 .adl-trace-filet { transform-origin: left; animation: adl-trait 900ms ease-out both; }
 
 /* Mode projet (19/12/2026, 18 h) : cadeau qui monte, trait or qui fait le tour une fois, prix qui devient « Offerte »,
