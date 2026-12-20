@@ -6,10 +6,10 @@ import { ArrowUp, BedDouble } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { EtatMonLit } from "@/lib/mon-lit";
 import { cn } from "@/lib/utils";
-import { ecrireEnCours, emailClient, enregistrerProjet, lireEnCours, lireProjet, nouvelId, oublierEnCours } from "@/lib/projets";
+import { ecrireEnCours, emailClient, enregistrerProjet, lireEnCours, lireProjet, nouvelId, oublierEnCours, type ConversationEnCours } from "@/lib/projets";
 import { estPiste, totalMonLit } from "@/lib/mon-lit";
 import { GarderMonLit, PanneauMonLit, ResumeMonLit, type StatutEnregistrement } from "@/components/anne/mon-lit/panneau";
-import { AnneEcrit, AvatarAnne } from "@/components/anne/bulles";
+import { AnneEcrit, AvatarAnne, BulleAnne } from "@/components/anne/bulles";
 import { Puces, type Puce } from "@/components/anne/puces";
 import { InvitationConjoint } from "@/components/anne/conjoint/invitation";
 import { DeuxProfils, resumePourAnne } from "@/components/anne/conjoint/deux-profils";
@@ -18,8 +18,9 @@ import { INVITATION_CONJOINT } from "@/lib/fonctionnalites";
 import { EnvoiRecap } from "@/components/anne/recap/envoi-recap";
 import type { Deballe, Presentation, Recommandation } from "@/lib/recommandation";
 import { DeballeAnne } from "@/components/anne/deballe/deballe";
-import { type VueProduit } from "@/lib/vue-produit";
+import { dimensionLisible, type VueProduit } from "@/lib/vue-produit";
 import { CarteProduit } from "@/components/anne/carte-produit";
+import { LiensLegaux } from "@/components/site-footer";
 import { PresentationRecommandation } from "@/components/anne/reco/recommandation";
 import { ModeProjet } from "@/components/anne/projet/mode-projet";
 import { SelecteurConfort } from "@/components/anne/selecteur-confort";
@@ -54,6 +55,24 @@ const estLeSoir = () => {
   const h = new Date().getHours();
   return h >= 20 || h < 5;
 };
+
+// La connexion du client est coupée (fetch en échec dans le navigateur), ou c'est le serveur qui a répondu en erreur.
+function reseauCoupe(e: Error) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+  return e instanceof TypeError || /failed to fetch|networkerror|load failed|network/i.test(e.message);
+}
+
+// Avant de quitter une conversation, l'ancien lit rejoint les projets enregistrés s'il contient au moins un produit.
+async function garderSiProduit(c: ConversationEnCours) {
+  const etat = dernierEtat(c.messages);
+  let compo: unknown = null;
+  try {
+    compo = JSON.parse(localStorage.getItem(`adl:compo:${c.id}`) ?? "null");
+  } catch {}
+  const produit = (etat?.lignes ?? []).some((l) => l.categorie !== "service" && !estPiste(l));
+  if (!etat || (!produit && !compo)) return;
+  await enregistrerProjet({ id: c.id, total: totalMonLit(etat), etat, messages: c.messages, nom: c.nom, compo: compo ?? undefined }).catch(() => null);
+}
 
 // Le dernier message ne montre rien au client : ni texte, ni question, ni carte.
 const VISIBLES = ["tool-poser_question", "tool-montrer_piece", "tool-choisir_confort", "tool-resumer_profil", "tool-presenter_deballe", "tool-presenter_recommandation", "tool-proposer_garder_lit"];
@@ -124,6 +143,8 @@ export function AnneChat({
 }) {
   const [initial, setInitial] = useState<{ id: string; messages: UIMessage[]; nom?: string; reprise?: boolean } | null>(null);
   const [nouvelle, setNouvelle] = useState(0);
+  // « Bon retour » (bêta test du 20/12/2026) : le client revient par l'accueil avec une conversation sur l'appareil.
+  const [bonRetour, setBonRetour] = useState<ConversationEnCours | null>(null);
   useEffect(() => {
     let actif = true;
     (async () => {
@@ -131,6 +152,23 @@ export function AnneChat({
       // 3. Sinon une nouvelle conversation (ex. depuis la page d'accueil, avec ?q=…).
       const existant = projetId ? await lireProjet(projetId) : undefined;
       const enCours = lireEnCours();
+      const aUnClient = !!enCours?.messages.some((m) => m.role === "user");
+      // Une question tapée sur l'accueil part dans une conversation neuve ; l'ancien lit est gardé dans les projets.
+      if (!nouvelle && !projetId && !conversationId && premierMessage && enCours && aUnClient) await garderSiProduit(enCours);
+      const depuisAccueil = (() => {
+        try {
+          const drapeau = sessionStorage.getItem("adl:depuis-accueil") === "1";
+          sessionStorage.removeItem("adl:depuis-accueil");
+          const r = document.referrer ? new URL(document.referrer) : null;
+          return drapeau || (!!r && r.host === location.host && r.pathname === "/");
+        } catch {
+          return false;
+        }
+      })();
+      if (!nouvelle && !projetId && !conversationId && !premierMessage && enCours && aUnClient && depuisAccueil) {
+        if (actif) setBonRetour(enCours);
+        return;
+      }
       const reprendre = !nouvelle && enCours && enCours.messages.length && (conversationId ? enCours.id === conversationId : !premierMessage);
       // Le lit composé d'un projet enregistré revient avec lui (autre appareil, navigation privée).
       if (existant?.compo)
@@ -153,6 +191,43 @@ export function AnneChat({
       actif = false;
     };
   }, [projetId, conversationId, premierMessage, nouvelle]);
+  if (bonRetour) {
+    const dim = dernierEtat(bonRetour.messages)?.profil?.dimension;
+    return (
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-5 py-8 md:px-8">
+          <BulleAnne>
+            {/* Validé par Alex (20/12/2026) */}
+            Bon retour. On reprend votre lit{dim ? ` ${dimensionLisible(dim.replace(/\s*[x×]\s*/i, "x"))}` : ""} ?
+          </BulleAnne>
+          <div className="ml-12 flex flex-wrap gap-2">
+            <button
+              onClick={() => {
+                const c = bonRetour;
+                setBonRetour(null);
+                window.history.replaceState(null, "", `/chat?c=${encodeURIComponent(c.id)}`);
+                setInitial({ id: c.id, messages: c.messages, nom: c.nom, reprise: true });
+              }}
+              className="min-h-11 rounded-full bg-navy px-5 text-sm font-medium text-ivory"
+            >
+              Reprendre mon lit
+            </button>
+            <button
+              onClick={async () => {
+                await garderSiProduit(bonRetour);
+                oublierEnCours();
+                setBonRetour(null);
+                setNouvelle((n) => n + 1);
+              }}
+              className="min-h-11 rounded-full border border-linen bg-white px-5 text-sm text-navy"
+            >
+              Commencer un autre lit
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (!initial) return <div className="flex-1" />;
   return (
     <ChatAnne
@@ -510,13 +585,36 @@ function ChatAnne({
               {messages.length > 0 &&
                 (confirmer ? (
                   <span className="flex items-center gap-3 text-sm">
-                    <span className="text-graphite">Tout effacer ?</span>
-                    <button onClick={onRecommencer} className="min-h-11 text-navy underline underline-offset-4">
-                      Oui
-                    </button>
-                    <button onClick={() => setConfirmer(false)} className="min-h-11 text-gold-deep underline underline-offset-4">
-                      Non
-                    </button>
+                    {litChoisi || compo ? (
+                      <>
+                        {/* Validé par Alex (20/12/2026) : sans connexion, le lit n'est gardé que sur cet appareil. */}
+                        <span className="text-graphite">
+                          {connecte ? "Je garde ce lit dans vos projets avant de recommencer ?" : "Je garde ce lit sur cet appareil avant de recommencer ?"}
+                        </span>
+                        <button
+                          onClick={async () => {
+                            await garderLeLit();
+                            onRecommencer();
+                          }}
+                          className="min-h-11 text-navy underline underline-offset-4"
+                        >
+                          Oui, gardez-le
+                        </button>
+                        <button onClick={onRecommencer} className="min-h-11 text-gold-deep underline underline-offset-4">
+                          Non, effacez tout
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <span className="text-graphite">Tout effacer ?</span>
+                        <button onClick={onRecommencer} className="min-h-11 text-navy underline underline-offset-4">
+                          Oui
+                        </button>
+                        <button onClick={() => setConfirmer(false)} className="min-h-11 text-gold-deep underline underline-offset-4">
+                          Non
+                        </button>
+                      </>
+                    )}
                   </span>
                 ) : (
                   <button onClick={() => setConfirmer(true)} className="min-h-11 text-sm text-gold-deep underline underline-offset-4">
@@ -525,7 +623,8 @@ function ChatAnne({
                 ))}
             </div>
 
-            {messages.length === 0 && (
+            {/* Le message d'accueil reste en tête de la conversation (il disparaissait après une erreur). */}
+            {(
               <div className="flex gap-3">
                 <AvatarAnne />
                 <div className="rounded-[20px] rounded-tl-md border border-linen bg-white px-4 py-3 text-[15px] leading-relaxed text-graphite">
@@ -725,13 +824,20 @@ function ChatAnne({
                   </button>
                 </div>
               )}
+              {/* Bêta test du 20/12 (3 h) : le message ne doit plus accuser le client quand la panne vient du serveur. */}
               {error && (
-                <div className="rounded-xl border border-linen bg-ivory px-4 py-3 text-sm text-graphite">
-                  Anne n&apos;a pas pu répondre. Vérifiez votre connexion, puis{" "}
-                  <button onClick={() => regenerate()} className="text-navy underline underline-offset-4">
-                    réessayez
+                <div className="flex flex-col items-start gap-2 rounded-xl border border-linen bg-ivory px-4 py-3 text-sm text-graphite" role="alert">
+                  <p>
+                    {reseauCoupe(error)
+                      ? "La connexion semble coupée. Votre lit est gardé : réessayez dès qu'elle revient."
+                      : "Je suis momentanément indisponible. Votre lit est gardé : réessayez dans quelques minutes."}
+                  </p>
+                  {process.env.NEXT_PUBLIC_VERCEL_ENV !== "production" && (
+                    <p className="break-all text-[11px] text-graphite/80">Détail (préprod seulement) : {error.message}</p>
+                  )}
+                  <button onClick={() => regenerate()} className="min-h-11 rounded-full border border-navy bg-white px-5 text-navy">
+                    Réessayer
                   </button>
-                  .
                 </div>
               )}
             </div>
@@ -763,7 +869,7 @@ function ChatAnne({
                 ))}
               </div>
             )}
-            <form
+            <form noValidate
               onSubmit={(e) => {
                 e.preventDefault();
                 envoyer(saisie);
@@ -803,6 +909,8 @@ function ChatAnne({
             <p className="mt-2 text-center text-[11px] text-muted-foreground">
               Anne est une intelligence artificielle. Elle peut se tromper : vérifiez les points importants avant de commander.
             </p>
+            {/* Pied de page discret dans le chat : sous le champ, jamais par-dessus (bêta test du 20/12/2026). */}
+            <LiensLegaux className="-mb-1 [&_a]:min-h-7 [&_ul]:text-[11px]" />
           </div>
         </div>
 

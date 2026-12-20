@@ -18,8 +18,10 @@ export function FormulaireConnexion({ lienExpire, retour }: { lienExpire: boolea
     );
 
   return (
+    // Un seul système d'erreur, celui du site (noValidate : aucune bulle du navigateur), dit au départ du champ et à l'envoi.
     <form
       className="mt-8"
+      noValidate
       onSubmit={async (e) => {
         e.preventDefault();
         setErreur("");
@@ -52,10 +54,18 @@ export function FormulaireConnexion({ lienExpire, retour }: { lienExpire: boolea
           setEmail(e.target.value);
           setErreur("");
         }}
+        onBlur={() => email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) && setErreur("Entrez une adresse e-mail valide.")}
+        aria-invalid={!!erreur}
+        aria-describedby={erreur ? "email-erreur" : undefined}
         placeholder="prenom@exemple.fr"
-        className="mt-2 h-12 w-full rounded-full border border-input bg-white px-5 text-navy outline-none focus:ring-2 focus:ring-gold/40"
+        className={`mt-2 h-12 w-full rounded-full border bg-white px-5 text-navy outline-none focus:border-navy focus:ring-[0.5px] focus:ring-navy ${erreur ? "border-gold-deep" : "border-input"}`}
       />
-      {erreur && <p className="mt-2 text-sm text-destructive">{erreur}</p>}
+      {/* Erreurs : filet or foncé et phrase en graphite, jamais de rouge (charte). */}
+      {erreur && (
+        <p id="email-erreur" role="alert" className="mt-2 flex items-center gap-1.5 text-sm text-graphite">
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-gold-deep" /> {erreur}
+        </p>
+      )}
       <button
         type="submit"
         disabled={etat === "envoi"}

@@ -125,7 +125,8 @@ const CtaCard = React.forwardRef<HTMLDivElement, CtaCardProps>(
               </motion.span>
             )}
 
-            <motion.h2
+            {/* Le titre de l'accueil est le H1 de la page (bêta test du 20/12/2026), sans changer son apparence. */}
+            <motion.h1
               className="font-serif text-4xl font-medium leading-[1.1] md:text-5xl lg:text-6xl"
               variants={itemVariants}
             >
@@ -135,7 +136,7 @@ const CtaCard = React.forwardRef<HTMLDivElement, CtaCardProps>(
                   {titleAccent}
                 </span>
               )}
-            </motion.h2>
+            </motion.h1>
 
             <motion.p
               className="mt-5 max-w-md text-base text-graphite md:text-lg"

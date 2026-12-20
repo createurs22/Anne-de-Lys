@@ -73,7 +73,7 @@ export function EnvoiRecap({ etat, nom }: { etat?: EtatMonLit; nom?: string }) {
           <Copy className="size-4" aria-hidden /> Copier le lien
         </button>
       </div>
-      {erreur && <p className="mt-2 text-xs text-destructive">{erreur}</p>}
+      {erreur && <p className="mt-2 text-xs text-graphite">{erreur}</p>}
     </div>
   );
 }

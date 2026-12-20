@@ -78,7 +78,7 @@ export function QuestionsConjoint({
             ))}
           </div>
           {libre ? (
-            <form
+            <form noValidate
               onSubmit={(e) => {
                 e.preventDefault();
                 if (saisie.trim()) repondre(saisie.trim());
@@ -105,7 +105,7 @@ export function QuestionsConjoint({
               Autre chose ? Dites-le à Anne
             </button>
           )}
-          {erreur && <p className="text-xs text-destructive">Vos réponses n&apos;ont pas pu être envoyées. Réessayez.</p>}
+          {erreur && <p className="text-xs text-graphite">Vos réponses n&apos;ont pas pu être envoyées. Réessayez.</p>}
         </div>
       ) : (
         <div className="adl-entree flex flex-col gap-4">

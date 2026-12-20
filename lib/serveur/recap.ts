@@ -12,7 +12,15 @@ export async function creerRecap(etat: EtatMonLit, nom?: string) {
   const jeton = Buffer.from(crypto.getRandomValues(new Uint8Array(18))).toString("base64url");
   const recap: Recapitulatif = { jeton, nom, etat, creeLe: new Date().toISOString() };
   await redis().set(cle(jeton), JSON.stringify(recap), { ex: DUREE_RECAP_S });
+  // Une trace sans contenu, gardée plus longtemps, pour distinguer « expiré » d'« introuvable » (bêta test du 20/12/2026).
+  await redis().set(`adl:recap-cree:${jeton}`, recap.creeLe, { ex: DUREE_RECAP_S * 13 });
   return recap;
+}
+
+// « inconnu » : ce jeton n'a jamais existé ; « expire » : il a existé, ses 30 jours sont passés.
+export async function statutRecap(jeton: string): Promise<"inconnu" | "expire"> {
+  if (!/^[A-Za-z0-9_-]{10,64}$/.test(jeton)) return "inconnu";
+  return (await redis().exists(`adl:recap-cree:${jeton}`)) ? "expire" : "inconnu";
 }
 
 export async function lireRecap(jeton: string) {

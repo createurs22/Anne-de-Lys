@@ -1,4 +1,5 @@
 import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
 import { AnneCta } from "./anne-cta";
 import { EngagementsAnne, MaisonsAnne, QuiEstAnne } from "./accueil-confiance";
 
@@ -13,6 +14,7 @@ export default function Home() {
         <MaisonsAnne avecLogos />
         <EngagementsAnne />
       </main>
+      <SiteFooter />
     </div>
   );
 }

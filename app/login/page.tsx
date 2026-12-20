@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
 import { FormulaireConnexion } from "./formulaire";
 
 export const metadata: Metadata = { title: "Connexion · Anne de Lys" };
@@ -32,6 +33,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
           </Suspense>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { TELEPHONE_CONSEILLER } from "@/lib/contact";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -46,8 +47,12 @@ export function QuiEstAnne() {
             « Ce serait de l&apos;argent mal dépensé, je préfère vous le dire. »
           </blockquote>
           <p className="mt-6 text-sm text-graphite">
-            Anne est une intelligence artificielle. Vous préférez parler à quelqu&apos;un ? Elle vous propose un
-            rendez-vous en visio avec un conseiller.
+            {/* Pas de visio : un numéro de téléphone pour l'instant (Alex, 20/12/2026, 13 h 20). */}
+            Anne est une intelligence artificielle. Vous préférez parler à quelqu&apos;un ? Appelez un conseiller au{" "}
+            <a href={`tel:${TELEPHONE_CONSEILLER.lien}`} className="whitespace-nowrap underline underline-offset-2">
+              {TELEPHONE_CONSEILLER.affiche}
+            </a>
+            .
           </p>
         </div>
       </div>
@@ -64,12 +69,14 @@ const MAISONS = [
   },
   {
     nom: "Bultex",
+    bientot: true, // aucun produit au catalogue du site (20/12/2026)
     logo: { src: "/marques/bultex.png", h: "h-[72px]" },
     metier: "Literie",
     texte: "La mousse haute résilience qui garde sa tenue nuit après nuit. Fabriqués à Noyen-sur-Sarthe.",
   },
   {
     nom: "Mérinos",
+    bientot: true, // un seul sommier 90 × 200 au catalogue de test, aucun matelas (20/12/2026)
     logo: { src: "/marques/merinos.png", h: "h-[72px]" },
     metier: "Literie",
     texte: "Des lits simples et bien faits, pour un premier grand lit comme pour la chambre d'amis. Fabriqués à Vesoul, en Haute-Saône.",
@@ -98,7 +105,7 @@ export function MaisonsAnne({ avecLogos = false }: { avecLogos?: boolean }) {
             Cinq maisons françaises, choisies pour leur savoir-faire.
           </h2>
           <p className="mt-5 text-[17px] leading-relaxed text-graphite">
-            Anne ne vous propose que des marques qu&apos;elle connaît par cœur, aux prix affichés par leurs boutiques.
+            Anne ne vous propose que des marques qu&apos;elle connaît par cœur.
           </p>
         </div>
 
@@ -116,6 +123,7 @@ export function MaisonsAnne({ avecLogos = false }: { avecLogos?: boolean }) {
               <span className="mt-4 h-px w-8 bg-gold" aria-hidden />
               <p className="mt-4 text-[11px] font-medium uppercase tracking-[0.18em] text-gold-deep">{m.metier}</p>
               <p className="mt-3 text-sm leading-relaxed text-graphite">{m.texte}</p>
+              {"bientot" in m && m.bientot && <p className="mt-auto pt-3 text-xs text-gold-deep">Bientôt chez Anne</p>}
             </li>
           ))}
         </ul>
@@ -125,7 +133,8 @@ export function MaisonsAnne({ avecLogos = false }: { avecLogos?: boolean }) {
 }
 
 const ENGAGEMENTS = [
-  { titre: "Le juste prix", texte: "Les prix des boutiques de marque. Pas de fausse promotion, pas de « -70 % » sur un prix gonflé." },
+  // Proposition du bêta test du 20/12 (cohérente avec le prix d'Anne du 18/12) : à valider par Alex et le juriste.
+  { titre: "Le prix d'Anne", texte: "Négocié directement avec les fabricants. Pas de fausse promotion, pas de prix gonflé pour faire croire à une remise." },
   { titre: "100 nuits pour l'adopter", texte: "Votre matelas ne vous convient pas ? Anne organise l'échange." },
   { titre: "Installé chez vous", texte: "Livraison offerte au pied de l'immeuble. Installation dans la chambre et reprise de l'ancien lit en option." },
   { titre: "Un suivi jusqu'au bout", texte: "Garanties, SAV, questions après l'achat : Anne reste votre interlocutrice." },

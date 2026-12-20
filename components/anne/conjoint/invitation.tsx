@@ -149,7 +149,7 @@ export function InvitationConjoint({
       <p className="mt-1 font-serif text-[28px] leading-tight text-navy">
         Son avis compte <i>autant</i> que le vôtre.
       </p>
-      <form className="mt-4 flex flex-col gap-3" onSubmit={(e) => e.preventDefault()}>
+      <form noValidate className="mt-4 flex flex-col gap-3" onSubmit={(e) => e.preventDefault()}>
         <label className="flex flex-col gap-1.5 text-sm text-graphite">
           Son prénom
           <input
@@ -197,7 +197,7 @@ export function InvitationConjoint({
             {copie ? "Lien copié" : "Copier le lien"}
           </button>
         </div>
-        {erreur && <p className="text-xs text-destructive">Le lien n&apos;a pas pu être créé. Rechargez la page dans un instant.</p>}
+        {erreur && <p className="text-xs text-graphite">Le lien n&apos;a pas pu être créé. Rechargez la page dans un instant.</p>}
         <div className="flex items-center justify-between text-xs text-graphite">
           <span>Chacun répond pour soi.</span>
           {!modifier && (
