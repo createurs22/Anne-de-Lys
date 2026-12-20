@@ -197,10 +197,14 @@ export function GarderMonLit({
           C&apos;est noté. Ouvrez le lien que je viens d&apos;envoyer à {email} : votre lit vous y attendra.
         </p>
       ) : (
-        <form
+        <form noValidate
           className="mt-3 flex flex-col gap-3"
           onSubmit={async (e) => {
             e.preventDefault();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) {
+              setMessage("Cet e-mail semble incomplet.");
+              return setEtape("erreur");
+            }
             setEtape("envoi");
             const projet = await onEnregistrer(); // d'abord sur l'appareil : rien ne se perd
             // Le lit part avec la demande de lien : il rejoint le compte à l'ouverture du lien, sur tout appareil.
@@ -223,7 +227,7 @@ export function GarderMonLit({
           <input
             id="garder-email"
             type="email"
-            required
+            autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="vous@exemple.fr"
@@ -297,7 +301,7 @@ export function PanneauMonLit({
           </div>
           <div className="flex items-start justify-between gap-3">
             {edition ? (
-              <form
+              <form noValidate
                 className="flex-1"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -405,7 +409,7 @@ export function PanneauMonLit({
               <p className="text-center text-[11px] text-graphite">Enregistré sur cet appareil.</p>
             )}
             {enregistre === "erreur" && (
-              <p className="text-center text-xs text-destructive">
+              <p className="text-center text-xs text-graphite">
                 L&apos;enregistrement n&apos;a pas fonctionné sur ce navigateur (navigation privée ?).
               </p>
             )}

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
 import { stripeTest } from "@/lib/serveur/paiement";
 import { euros } from "@/lib/vue-produit";
 import { headers } from "next/headers";
@@ -82,6 +83,7 @@ export default function MerciPage({ searchParams }: PageProps<"/paiement/merci">
           <Confirmation searchParams={searchParams} />
         </Suspense>
       </main>
+      <SiteFooter />
     </div>
   );
 }

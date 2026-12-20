@@ -16,6 +16,8 @@ import { differences, epaisseurMaxEncastrable, voisinsEventail, zonesDe } from "
 import { produitParRef } from "@/lib/catalogue";
 import { libelleAjout } from "@/lib/piece";
 import { filtrerMonLit } from "@/lib/filtre-lit";
+import { normaliserTel, telMobile } from "@/lib/coordonnees";
+import { redis } from "@/lib/serveur/redis";
 import { cause, modeleAnne, noterErreur, noterSucces } from "@/lib/serveur/modele";
 import { INVITATION_CONJOINT } from "@/lib/fonctionnalites";
 import { CATALOGUE, normaliserDimension } from "@/lib/catalogue";
@@ -425,6 +427,31 @@ export async function POST(req: Request) {
             supplementChambreMemeJour: supplementChambreMemeJour(piecesDejaCommandees, pieces),
             note: "Valable si la commande est passée aujourd'hui avant minuit : les deux chambres partent ensemble. Sinon, livraison séparée au tarif normal.",
           };
+        },
+      }),
+      demander_rappel: tool({
+        description:
+          "Le client veut parler à un conseiller : transmet sa demande à l'équipe, qui le rappelle (jamais de visio). Avec son prénom et son numéro de portable, donnés par lui dans la conversation.",
+        inputSchema: z.object({
+          prenom: z.string().min(1).max(60),
+          telephone: z.string().min(6).max(20),
+          motif: z.string().max(300).optional().describe("En quelques mots, ce dont il veut parler"),
+        }),
+        execute: async ({ prenom, telephone, motif }) => {
+          if (!telMobile(telephone)) return { ok: false, note: "Numéro de portable invalide : redemande-le (06 ou 07)." };
+          try {
+            const id = crypto.randomUUID();
+            await redis().set(
+              `adl:rappel:${id}`,
+              JSON.stringify({ id, prenom, telephone: normaliserTel(telephone), motif: motif ?? "", profil: profilClient, le: new Date().toISOString() }),
+              { ex: 30 * 24 * 3600 }
+            );
+            await redis().sadd("adl:rappels-a-faire", id);
+            return { ok: true, note: "Demande transmise. Dis au client qu'un conseiller le rappelle, sans promettre d'heure." };
+          } catch (e) {
+            console.error("[rappel]", e);
+            return { ok: false, note: "La demande n'a pas pu être transmise : dis-le simplement et propose de réessayer." };
+          }
         },
       }),
       montrer_piece: tool({

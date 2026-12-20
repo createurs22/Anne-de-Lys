@@ -476,7 +476,7 @@ export function ParcoursLivraison({
             <p>Pour vous livrer, j&apos;ai besoin de savoir où, et comment vous joindre.</p>
             <p className="mt-1 font-medium text-navy">D&apos;abord, votre code postal ?</p>
             {!cpEnvoye && (
-              <form
+              <form noValidate
                 className="mt-3 flex gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();

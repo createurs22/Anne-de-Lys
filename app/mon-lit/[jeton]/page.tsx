@@ -4,7 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { estPiste, totalConseilleMonLit, totalMonLit } from "@/lib/mon-lit";
 import { PrixAnne } from "@/components/anne/prix-anne";
-import { lireRecap } from "@/lib/serveur/recap";
+import { SiteFooter } from "@/components/site-footer";
+import { lireRecap, statutRecap } from "@/lib/serveur/recap";
 import { vueParRef } from "@/lib/serveur/produits";
 import { dimensionLisible, euros } from "@/lib/vue-produit";
 
@@ -39,13 +40,20 @@ const PROFIL: Record<string, string> = {
 async function Contenu({ params }: { params: PageProps<"/mon-lit/[jeton]">["params"] }) {
   const { jeton } = await params;
   const recap = await lireRecap(jeton).catch(() => null);
-  if (!recap)
+  if (!recap) {
+    const statut = await statutRecap(jeton).catch(() => "inconnu" as const);
     return (
-      <div className="mx-auto max-w-md px-5 py-16 text-center">
-        <p className="font-serif text-[32px] text-navy">Ce récapitulatif a expiré.</p>
-        <p className="mt-2 text-sm text-graphite">Les récapitulatifs restent ouverts 30 jours.</p>
+      <div className="mx-auto flex max-w-md flex-col items-center gap-2 px-5 py-16 text-center">
+        <h1 className="font-serif text-[32px] font-normal text-navy">
+          {statut === "expire" ? "Ce récapitulatif a expiré." : "Ce récapitulatif est introuvable."}
+        </h1>
+        <p className="text-sm text-graphite">{statut === "expire" ? "Les récapitulatifs restent ouverts 30 jours." : "Vérifiez le lien reçu."}</p>
+        <Link href="/chat" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-navy px-6 text-sm font-medium text-ivory">
+          Créer mon lit avec Anne
+        </Link>
       </div>
     );
+  }
 
   const lignes = [...recap.etat.lignes].sort((a, b) => ORDRE.indexOf(a.categorie) - ORDRE.indexOf(b.categorie));
   const vues = lignes.map((l) => ({ l, v: l.categorie === "service" ? null : vueParRef(l.ref, l.dimension) }));
@@ -160,7 +168,7 @@ async function Contenu({ params }: { params: PageProps<"/mon-lit/[jeton]">["para
 
       <footer className="flex flex-col items-center gap-3 border-t border-linen pt-6 text-center">
         <p className="text-sm text-graphite">Préparé avec Anne de Lys, conseillère en literie (une IA).</p>
-        <Link href="/" className="inline-flex min-h-11 items-center rounded-full bg-navy px-6 text-sm font-medium text-ivory">
+        <Link href="/chat" className="inline-flex min-h-11 items-center rounded-full bg-navy px-6 text-sm font-medium text-ivory">
           Créer mon lit avec Anne
         </Link>
       </footer>
@@ -170,10 +178,13 @@ async function Contenu({ params }: { params: PageProps<"/mon-lit/[jeton]">["para
 
 export default function PageRecap({ params }: PageProps<"/mon-lit/[jeton]">) {
   return (
-    <main className="min-h-dvh bg-ivory">
-      <Suspense fallback={<div className="min-h-dvh" />}>
-        <Contenu params={params} />
-      </Suspense>
-    </main>
+    <>
+      <main className="min-h-dvh bg-ivory">
+        <Suspense fallback={<div className="min-h-dvh" />}>
+          <Contenu params={params} />
+        </Suspense>
+      </main>
+      <SiteFooter />
+    </>
   );
 }

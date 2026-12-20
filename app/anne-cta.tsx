@@ -9,6 +9,10 @@ export function AnneCta() {
   // Ouvre le chat avec Anne en lui passant le premier message du client.
   const handleStart = (message: string) => {
     const q = message ? `?q=${encodeURIComponent(message)}` : "";
+    // Le chat saura que le client vient de l'accueil (« Bon retour » s'il a déjà une conversation).
+    try {
+      sessionStorage.setItem("adl:depuis-accueil", "1");
+    } catch {}
     router.push(`/chat${q}`);
   };
 
