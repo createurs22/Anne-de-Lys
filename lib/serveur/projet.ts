@@ -14,6 +14,8 @@ import {
 } from "@/lib/projet";
 
 // Le sommier dans la dimension du matelas, ou deux sommiers jumelés (2 × 80 pour un 160) quand il n'existe pas d'un bloc.
+const COFFRES = ["sommier-aurore", "sommier-elite"];
+
 function dimensionSommier(p: Produit, dim: string) {
   if (p.prix[dim] !== undefined) return dim;
   const m = dim.match(/^(\d+)x(\d+)$/);
@@ -58,6 +60,20 @@ export function optionsProjet(matelasRef: string, dimension: string, aimeMoelleu
       },
     ];
   });
+  // Les sommiers coffres (Alex, 20/12/2026) : toujours proposés à la composition du sommier, après les sommiers associés.
+  // Aurore en bois (3 coloris), Élite tapissé (5 coloris). Un seul bloc, posé au sol : pas de pieds, pas de « deux sommiers ».
+  for (const ref of COFFRES) {
+    const p = produitParRef(ref);
+    if (!p || p.prix[dim] === undefined) continue;
+    sommiers.push({
+      vue: vueProduit(p, dim),
+      role: "coffre",
+      confort: null,
+      hauteurCm: hauteurSommier(p),
+      coloris: [...new Set(p.coloris)],
+      collection: p.collection,
+    });
+  }
   const jumeles = sommiers[0]?.vue.dimension?.startsWith("2x") ?? false;
 
   const pieds = CATALOGUE.filter((p) => p.categorie === "pieds" && /jeu de 4/.test(p.nom)).flatMap((p) => {
@@ -71,7 +87,9 @@ export function optionsProjet(matelasRef: string, dimension: string, aimeMoelleu
   const largeur = dim.match(/^(\d+)x/)?.[1] ?? dim;
   // La tête de lit à fleur du lit, et avec un débord d'environ 10 cm de chaque côté (largeur + 20) quand elle existe.
   const plusLarge = String(Number(largeur) + 20);
-  const tetes = CATALOGUE.filter((p) => p.categorie === "tete_de_lit" && p.collection === collection && p.prix[largeur] !== undefined).map(
+  // Têtes de lit de la gamme du sommier associé, et de celle des coffres (filtrées ensuite par le sommier choisi).
+  const gammes = new Set([collection, ...sommiers.filter((s) => s.role === "coffre").map((s) => s.collection)]);
+  const tetes = CATALOGUE.filter((p) => p.categorie === "tete_de_lit" && gammes.has(p.collection) && p.prix[largeur] !== undefined).map(
     (p) => ({
       vue: vueProduit(p, dim),
       vueDebord: p.prix[plusLarge] !== undefined ? { ...vueProduit(p, plusLarge), dimension: plusLarge } : undefined,

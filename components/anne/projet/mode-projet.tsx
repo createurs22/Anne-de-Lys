@@ -14,6 +14,7 @@ import {
   COUCHES,
   colorisDeLaTete,
   colorisEnsemble,
+  ensemblePossible,
   couchesRemplies,
   ETAPES,
   HAUTEURS_PIEDS,
@@ -263,6 +264,7 @@ type PropsEtape = { compo: Compo; o: OptionsProjet; maj: (c: Partial<Compo>) => 
 function EtapeSommier({ compo, o, maj, aimeMoelleux, accesDifficile }: PropsEtape & { aimeMoelleux: boolean; accesDifficile: boolean }) {
   const conseille = o.sommiers[0];
   const sommier = sommierChoisi(compo, o);
+  const coffres = o.sommiers.filter((s) => s.role === "coffre");
   const deuxFormats = o.sommiers.some((s) => s.vueJumeles);
   const format = compo.sommierFormat ?? (accesDifficile ? "deux" : "un");
   const vueFormat = (s: (typeof o.sommiers)[number]) => (format === "deux" && s.vueJumeles ? s.vueJumeles : s.vue);
@@ -299,7 +301,7 @@ function EtapeSommier({ compo, o, maj, aimeMoelleux, accesDifficile }: PropsEtap
         </p>
       )}
       <div className="flex flex-col gap-2">
-        {o.sommiers.map((s) => (
+        {o.sommiers.filter((s) => s.role !== "coffre").map((s) => (
           <CarteOption
             key={s.vue.ref}
             vue={vueFormat(s)}
@@ -319,6 +321,36 @@ function EtapeSommier({ compo, o, maj, aimeMoelleux, accesDifficile }: PropsEtap
           />
         ))}
       </div>
+      {coffres.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <BulleAnne>Besoin de rangement ? Le sommier coffre s&apos;ouvre pour ranger dessous : idéal quand la place manque.</BulleAnne>
+          {coffres.map((s) => (
+            <CarteOption
+              key={s.vue.ref}
+              vue={s.vue}
+              titre={`Sommier coffre ${s.vue.nom}`}
+              etiquette="Avec rangement"
+              description={[
+                s.coloris.some((c) => /bois|chene|wenge/i.test(c)) ? `En bois, ${s.coloris.length} coloris` : `Tapissé, ${s.coloris.length} coloris`,
+                s.hauteurCm && `${cm(s.hauteurCm)} de haut`,
+                "posé au sol, sans pieds",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              coche={compo.sommierRef === s.vue.ref}
+              onToggle={() =>
+                maj(compo.sommierRef === s.vue.ref ? { sommierRef: null } : { sommierRef: s.vue.ref, sommierFormat: "un", piedsRef: null, hauteurPieds: undefined })
+              }
+            />
+          ))}
+        </div>
+      )}
+      {sommier?.coffre && (
+        <BulleAnne key={`coffre-${sommier.vue.ref}`}>
+          Un coffre : vos couettes d&apos;hiver ont trouvé leur maison.
+          {o.matelas.collection === "Dédicace" ? ` Sur un coffre, je prends le matelas ${o.matelas.nom} en blanc.` : ""}
+        </BulleAnne>
+      )}
       {!sommier && (
         <button
           onClick={() => maj({ sommierRef: conseille.vue.ref, sommierFormat: format })}
@@ -338,6 +370,7 @@ function EtapePieds({ compo, o, maj }: PropsEtape) {
   const hauteurs = HAUTEURS_PIEDS.filter((h) => o.pieds.some((p) => p.hauteur === h));
   const choisi = o.pieds.find((p) => p.vue.ref === compo.piedsRef);
   if (!sommier) return <BulleAnne>Les pieds se fixent sous le sommier : sans sommier Epeda, on passe à la tête de lit.</BulleAnne>;
+  if (sommier.coffre) return <BulleAnne>Votre sommier coffre se pose au sol : pas besoin de pieds. Passons à la tête de lit.</BulleAnne>;
   return (
     <div className="flex flex-col gap-4">
       <BulleAnne>D&apos;abord la hauteur : plus le lit est haut, plus il est facile de s&apos;y asseoir et de se lever.</BulleAnne>
@@ -469,7 +502,10 @@ function EtapeColoris({ compo, o, maj }: PropsEtape) {
   const sommier = sommierChoisi(compo, o);
   const tete = teteChoisie(compo, o);
   const ensemble = colorisEnsemble(compo, o);
-  const [separe, setSepare] = useState(!!compo.colorisTete);
+  const [separeChoisi, setSepare] = useState(!!compo.colorisTete);
+  // Coffre en bois et tête de lit en tissu : pas d'ensemble assorti possible, deux rangs d'office.
+  const force = !ensemblePossible(compo, o);
+  const separe = separeChoisi || force;
   const photo = photoComposition(sommier?.vue.ref, !!tete, compo.coloris);
   if (!sommier && !tete) return <BulleAnne>Votre matelas n&apos;a pas de coloris à choisir : votre lit est prêt.</BulleAnne>;
   const quoi = sommier && tete ? "le sommier et la tête de lit" : sommier ? "le sommier" : "la tête de lit";
@@ -494,17 +530,20 @@ function EtapeColoris({ compo, o, maj }: PropsEtape) {
       {sommier && tete && !separe && <Lien onClick={() => setSepare(true)}>Choisir un coloris différent pour la tête de lit</Lien>}
       {sommier && tete && separe && (
         <div className="adl-entree flex flex-col gap-2">
+          {force && <p className="text-sm text-graphite">Le coffre {sommier.vue.nom} a ses coloris ; la tête de lit a les siens.</p>}
           <p className="text-sm text-navy">Coloris de la tête de lit</p>
           <Pastilles liste={tete.coloris} valeur={colorisDeLaTete(compo)} onChoisir={(c) => maj({ colorisTete: c === compo.coloris ? null : c })} aria="Coloris de la tête de lit" />
           {compo.colorisTete && <p className="text-sm text-graphite">Tête de lit en {nomTissu(compo.colorisTete).toLowerCase()}.</p>}
-          <Lien
-            onClick={() => {
-              setSepare(false);
-              maj({ colorisTete: null });
-            }}
-          >
-            Revenir à l&apos;ensemble assorti
-          </Lien>
+          {!force && (
+            <Lien
+              onClick={() => {
+                setSepare(false);
+                maj({ colorisTete: null });
+              }}
+            >
+              Revenir à l&apos;ensemble assorti
+            </Lien>
+          )}
         </div>
       )}
     </div>
@@ -629,12 +668,13 @@ export function ModeProjet({
   const faites: Record<number, boolean> = {
     1: true,
     2: sommier,
-    3: !!compo.piedsRef,
+    3: !!compo.piedsRef || !!sommierChoisi(compo, options)?.coffre,
     4: !!compo.teteRef || !!compo.pasDeTete,
     5: !!compo.coloris,
   };
   // Sans sommier, on saute les pieds.
-  const suivante = (e: number) => (e === 2 && !sommier ? 4 : e + 1);
+  // Sans sommier, ou avec un coffre (posé au sol), on saute les pieds.
+  const suivante = (e: number) => (e === 2 && (!sommier || sommierChoisi(compo, options)?.coffre) ? 4 : e + 1);
   const prochaine = etape < 5 ? suivante(etape) : null;
   const question = compo.gardeSommier === undefined;
 
