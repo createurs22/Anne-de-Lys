@@ -197,7 +197,7 @@ export function AnneChat({
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-5 py-8 md:px-8">
           <BulleAnne>
-            {/* Proposition du bêta test du 20/12/2026 */}
+            {/* Validé par Alex (20/12/2026) */}
             Bon retour. On reprend votre lit{dim ? ` ${dimensionLisible(dim.replace(/\s*[x×]\s*/i, "x"))}` : ""} ?
           </BulleAnne>
           <div className="ml-12 flex flex-wrap gap-2">
@@ -587,8 +587,10 @@ function ChatAnne({
                   <span className="flex items-center gap-3 text-sm">
                     {litChoisi || compo ? (
                       <>
-                        {/* Proposition du bêta test du 20/12/2026 */}
-                        <span className="text-graphite">Je garde ce lit dans vos projets avant de recommencer ?</span>
+                        {/* Validé par Alex (20/12/2026) : sans connexion, le lit n'est gardé que sur cet appareil. */}
+                        <span className="text-graphite">
+                          {connecte ? "Je garde ce lit dans vos projets avant de recommencer ?" : "Je garde ce lit sur cet appareil avant de recommencer ?"}
+                        </span>
                         <button
                           onClick={async () => {
                             await garderLeLit();

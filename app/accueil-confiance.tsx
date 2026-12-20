@@ -1,3 +1,4 @@
+import { TELEPHONE_CONSEILLER } from "@/lib/contact";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -46,9 +47,12 @@ export function QuiEstAnne() {
             « Ce serait de l&apos;argent mal dépensé, je préfère vous le dire. »
           </blockquote>
           <p className="mt-6 text-sm text-graphite">
-            {/* Proposition du bêta test du 20/12 (aucun rendez-vous en visio n'existe) : à valider par Alex. */}
-            Anne est une intelligence artificielle. Vous préférez parler à quelqu&apos;un ? Anne transmet votre demande à
-            un conseiller, qui vous rappelle.
+            {/* Pas de visio : un numéro de téléphone pour l'instant (Alex, 20/12/2026, 13 h 20). */}
+            Anne est une intelligence artificielle. Vous préférez parler à quelqu&apos;un ? Appelez un conseiller au{" "}
+            <a href={`tel:${TELEPHONE_CONSEILLER.lien}`} className="whitespace-nowrap underline underline-offset-2">
+              {TELEPHONE_CONSEILLER.affiche}
+            </a>
+            .
           </p>
         </div>
       </div>
@@ -130,7 +134,7 @@ export function MaisonsAnne({ avecLogos = false }: { avecLogos?: boolean }) {
 
 const ENGAGEMENTS = [
   // Proposition du bêta test du 20/12 (cohérente avec le prix d'Anne du 18/12) : à valider par Alex et le juriste.
-  { titre: "Le prix d'Anne", texte: "Négocié auprès des fabricants. Pas de fausse promotion, pas de « -70 % » sur un prix gonflé." },
+  { titre: "Le prix d'Anne", texte: "Négocié directement avec les fabricants. Pas de fausse promotion, pas de prix gonflé pour faire croire à une remise." },
   { titre: "100 nuits pour l'adopter", texte: "Votre matelas ne vous convient pas ? Anne organise l'échange." },
   { titre: "Installé chez vous", texte: "Livraison offerte au pied de l'immeuble. Installation dans la chambre et reprise de l'ancien lit en option." },
   { titre: "Un suivi jusqu'au bout", texte: "Garanties, SAV, questions après l'achat : Anne reste votre interlocutrice." },
