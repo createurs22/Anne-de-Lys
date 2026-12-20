@@ -496,7 +496,8 @@ export async function POST(req: Request) {
       onError: (e) => {
         console.error("[anne] erreur", cause(e));
         void noterErreur(cause(e));
-        return "Anne est momentanément indisponible.";
+        // En préprod seulement, la cause renvoyée par le fournisseur s'affiche, pour diagnostiquer une panne.
+        return process.env.VERCEL_ENV === "production" ? "Anne est momentanément indisponible." : `Anne est momentanément indisponible. Cause : ${cause(e)}`;
       },
     }),
   });

@@ -832,6 +832,9 @@ function ChatAnne({
                       ? "La connexion semble coupée. Votre lit est gardé : réessayez dès qu'elle revient."
                       : "Je suis momentanément indisponible. Votre lit est gardé : réessayez dans quelques minutes."}
                   </p>
+                  {process.env.NEXT_PUBLIC_VERCEL_ENV !== "production" && (
+                    <p className="break-all text-[11px] text-graphite/80">Détail (préprod seulement) : {error.message}</p>
+                  )}
                   <button onClick={() => regenerate()} className="min-h-11 rounded-full border border-navy bg-white px-5 text-navy">
                     Réessayer
                   </button>
