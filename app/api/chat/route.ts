@@ -16,6 +16,7 @@ import { differences, epaisseurMaxEncastrable, voisinsEventail, zonesDe } from "
 import { produitParRef } from "@/lib/catalogue";
 import { libelleAjout } from "@/lib/piece";
 import { filtrerMonLit } from "@/lib/filtre-lit";
+import { cause, modeleAnne, noterErreur, noterSucces } from "@/lib/serveur/modele";
 import { INVITATION_CONJOINT } from "@/lib/fonctionnalites";
 import { CATALOGUE, normaliserDimension } from "@/lib/catalogue";
 import { compterPieces, prixLivraison, supplementChambreMemeJour } from "@/lib/livraison";
@@ -47,7 +48,7 @@ function resumeProjet(etat: EtatMonLit) {
 
 export const maxDuration = 60;
 
-const MODELE = process.env.ANNE_MODEL ?? "anthropic/claude-sonnet-5.5";
+// Modèle principal + secours + alerte : lib/serveur/modele.ts (panne du 20/12/2026).
 
 export async function POST(req: Request) {
   const corps: { messages: UIMessage[]; presentation?: string; projet?: unknown } = await req.json();
@@ -116,7 +117,8 @@ export async function POST(req: Request) {
   }
 
   const result = streamText({
-    model: MODELE,
+    model: modeleAnne(),
+    onFinish: () => void noterSucces(),
     instructions:
       ANNE_PROMPT + (INVITATION_CONJOINT ? CONSIGNES_INVITATION_CONJOINT : "") + consignesBudget() + CONSIGNE_PRESENTATION[presentation],
     messages: modeles,
@@ -465,7 +467,8 @@ export async function POST(req: Request) {
     stream: toUIMessageStream({
       stream: result.stream,
       onError: (e) => {
-        console.error("[anne] erreur", e);
+        console.error("[anne] erreur", cause(e));
+        void noterErreur(cause(e));
         return "Anne est momentanément indisponible.";
       },
     }),
