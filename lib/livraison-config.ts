@@ -13,7 +13,11 @@ export const ENGAGEMENTS: Engagement[] = [
 ];
 
 export const DELAI_GENERAL = "Comptez en général 3 à 4 semaines ; je vous confirme la date exacte après la commande.";
-export const MESSAGE_HORS_ZONE = "Je ne livre pas encore les îles, j'en suis désolée. Je vous garde votre lit, et je vous préviens dès que c'est possible ?";
+// Îles (décision d'Alex, 20/12/2026, 0 h 33) : la livraison se vérifie au cas par cas, par un appel de l'équipe.
+// Pas de paiement tant que l'équipe n'a pas confirmé : le client laisse ses coordonnées, l'équipe le rappelle. (texte CTO, à valider)
+export const MESSAGE_HORS_ZONE =
+  "Sur les îles, la livraison se vérifie au cas par cas : l'équipe vous appelle pour voir si elle est faisable. Laissez-moi vos coordonnées.";
+export const MESSAGE_DEMANDE_ILE = "C'est noté. L'équipe vous appelle pour vérifier la livraison ; votre lit vous attend tel quel."; // texte CTO
 
 export type Zone = { nom: string; transporteur: string; delai: string; installation: boolean };
 
@@ -33,7 +37,16 @@ const ILES = new Set([
   "56840", // Île-d'Arz
   "85350", // Île-d'Yeu
   "17123", // Île-d'Aix
+  // Île d'Oléron (ajoutée par Alex le 20/12/2026, malgré le pont : livraison à vérifier par l'équipe)
+  "17190", // Saint-Georges-d'Oléron
+  "17310", // Saint-Pierre-d'Oléron
+  "17370", // Saint-Trojan-les-Bains, Le Grand-Village-Plage
+  "17480", // Le Château-d'Oléron
+  "17550", // Dolus-d'Oléron
+  "17650", // Saint-Denis-d'Oléron
+  "17840", // La Brée-les-Bains
 ]);
+// Jersey et Guernesey n'ont pas de code postal français : le champ, qui n'accepte que 5 chiffres, ne les laisse pas passer.
 export const estUneIle = (cp: string) => ["20", "97", "98"].includes(cp.slice(0, 2)) || ILES.has(cp);
 export function zoneDe(cp: string): Zone | null {
   if (!/^\d{5}$/.test(cp) || cp.startsWith("00") || estUneIle(cp)) return null;

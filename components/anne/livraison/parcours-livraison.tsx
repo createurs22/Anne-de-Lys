@@ -6,7 +6,7 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { ENGAGEMENTS, phraseZone, zoneDe, type Engagement } from "@/lib/livraison-config";
+import { ENGAGEMENTS, MESSAGE_DEMANDE_ILE, phraseZone, zoneDe, type Engagement } from "@/lib/livraison-config";
 import { erreurChamp, normaliserTel, phraseRelecture, type Champ, type Coordonnees } from "@/lib/coordonnees";
 import { AvatarAnne, BulleAnne, BulleClient } from "@/components/anne/bulles";
 import { FleurDeLys } from "@/components/anne/prix-anne";
@@ -427,6 +427,7 @@ export function ParcoursLivraison({
   onGarder,
   onBrouillon,
   onTermine,
+  onDemandeIle,
 }: {
   installation: boolean;
   prerempli: Prerempli;
@@ -435,16 +436,18 @@ export function ParcoursLivraison({
   onGarder: () => void;
   onBrouillon: (b: Brouillon) => void;
   onTermine: (c: Coordonnees) => void;
+  onDemandeIle: (c: Coordonnees) => Promise<boolean>;
 }) {
   const [cp, setCp] = useState(initial?.codePostal ?? "");
   const [cpEnvoye, setCpEnvoye] = useState(initial?.codePostal ?? "");
   const [ville, setVille] = useState<string | null>(initial?.ville ?? null);
   const [phase, setPhase] = useState<Phase>(initial?.codePostal ? (initial.prenom ? "relecture" : "carte") : "cp");
   const [coords, setCoords] = useState<Saisie | null>(initial?.prenom ? (initial as Saisie) : null);
+  const [ile, setIle] = useState<"envoyee" | "erreur" | null>(null);
   const fin = useRef<HTMLDivElement>(null);
   useEffect(() => {
     fin.current?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [phase, cpEnvoye]);
+  }, [phase, cpEnvoye, ile]);
 
   const envoyerCp = async () => {
     if (!/^\d{5}$/.test(cp)) return;
@@ -504,25 +507,20 @@ export function ParcoursLivraison({
             <BulleClient>{cpEnvoye}</BulleClient>
             <BulleAnne>{phraseZone(cpEnvoye, ville)}</BulleAnne>
             {horsZone && (
-              <div className="ml-12 flex flex-wrap items-center gap-4">
-                <button onClick={onGarder} className="min-h-12 rounded-full bg-navy px-6 text-[15px] font-medium text-ivory">
-                  Oui, gardez-moi mon lit
-                </button>
-                <button
-                  onClick={() => {
-                    setCpEnvoye("");
-                    setPhase("cp");
-                  }}
-                  className="min-h-11 text-sm text-gold-deep underline underline-offset-4"
-                >
-                  Changer de code postal
-                </button>
-              </div>
+              <button
+                onClick={() => {
+                  setCpEnvoye("");
+                  setPhase("cp");
+                }}
+                className="ml-12 min-h-11 self-start text-sm text-gold-deep underline underline-offset-4"
+              >
+                Changer de code postal
+              </button>
             )}
           </>
         )}
 
-        {!horsZone && (phase === "carte" || phase === "corriger") && (
+        {(phase === "carte" || phase === "corriger") && (
           <>
             {phase === "corriger" && (
               <>
@@ -544,11 +542,21 @@ export function ParcoursLivraison({
           </>
         )}
 
-        {!horsZone && phase === "relecture" && coords && (
+        {phase === "relecture" && coords && ile !== "envoyee" && (
           <>
             <BulleAnne>{phraseRelecture(coords)}</BulleAnne>
             <div className="ml-12 flex flex-wrap items-center gap-4">
-              <button onClick={() => onTermine({ ...coords, relu: true })} className="min-h-12 rounded-full bg-navy px-6 text-[15px] font-medium text-ivory">
+              <button
+                onClick={async () => {
+                  const c = { ...coords, relu: true as const };
+                  // Île : pas de paiement ; la demande part à l'équipe, qui rappelle le client (Alex, 20/12/2026).
+                  if (!zoneDe(c.codePostal)) {
+                    setIle(await onDemandeIle(c) ? "envoyee" : "erreur");
+                    return;
+                  }
+                  onTermine(c);
+                }}
+                className="min-h-12 rounded-full bg-navy px-6 text-[15px] font-medium text-ivory">
                 Oui, c&apos;est juste
               </button>
               <button onClick={() => setPhase("corriger")} className="min-h-11 text-sm text-gold-deep underline underline-offset-4">
@@ -557,6 +565,16 @@ export function ParcoursLivraison({
             </div>
           </>
         )}
+        {ile === "envoyee" && (
+          <>
+            <BulleClient>Oui, c&apos;est juste</BulleClient>
+            <BulleAnne>{MESSAGE_DEMANDE_ILE}</BulleAnne>
+            <button onClick={onGarder} className="ml-12 min-h-12 self-start rounded-full border border-navy bg-white px-6 text-[15px] text-navy">
+              Garder mon lit
+            </button>
+          </>
+        )}
+        {ile === "erreur" && <p className="ml-12 text-xs text-graphite">L&apos;envoi a échoué. Réessayez dans un instant.</p>}
         <div ref={fin} />
       </div>
     </div>

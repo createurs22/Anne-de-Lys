@@ -461,6 +461,15 @@ function ChatAnne({
               majCoord({ valide: c });
               setVue("paiement");
             }}
+            onDemandeIle={async (c) => {
+              majCoord({ brouillon: c });
+              const r = await fetch("/api/demande-ile", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ etat: etatCompose, coordonnees: c, conversation: projetId }),
+              }).catch(() => null);
+              return !!r?.ok;
+            }}
           />
         </section>
       ) : compo && options && etatCompose && vue === "paiement" ? (
