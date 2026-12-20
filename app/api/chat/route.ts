@@ -12,7 +12,7 @@ import { z } from "zod";
 import { ANNE_PROMPT, CONSIGNES_INVITATION_CONJOINT, RAPPEL_REGLES } from "@/lib/anne-prompt";
 import { consignesBudget } from "@/lib/budget";
 import { alignement } from "@/lib/serveur/alignement";
-import { differences, voisinsEventail, zonesDe } from "@/lib/serveur/eventail";
+import { differences, epaisseurMaxEncastrable, voisinsEventail, zonesDe } from "@/lib/serveur/eventail";
 import { produitParRef } from "@/lib/catalogue";
 import { libelleAjout } from "@/lib/piece";
 import { filtrerMonLit } from "@/lib/filtre-lit";
@@ -51,7 +51,24 @@ const MODELE = process.env.ANNE_MODEL ?? "anthropic/claude-sonnet-5.5";
 
 export async function POST(req: Request) {
   const corps: { messages: UIMessage[]; presentation?: string; projet?: unknown } = await req.json();
-  const { messages, presentation: demandee } = corps;
+  const { presentation: demandee } = corps;
+  // Conversation réparée avant de repartir chez le modèle (test d'Alex du 20/12/2026, 2 h 55) : une réponse coupée net
+  // laissait un outil sans résultat dans l'historique, et TOUTES les saisies suivantes échouaient (« Anne n'a pas pu répondre »).
+  // On retire les appels d'outil inachevés et les messages d'Anne restés vides.
+  const messages = (corps.messages ?? [])
+    .map((m) =>
+      m.role !== "assistant"
+        ? m
+        : {
+            ...m,
+            parts: m.parts.filter((p) => {
+              if (!p.type.startsWith("tool-") && p.type !== "dynamic-tool") return true;
+              const st = (p as { state?: string }).state;
+              return st === "output-available" || st === "output-error";
+            }),
+          }
+    )
+    .filter((m) => m.role !== "assistant" || m.parts.some((p) => (p.type === "text" && p.text.trim()) || p.type.startsWith("tool-")));
   const presentation: Presentation = demandee === "revelation" ? "revelation" : "deballe";
   const projet = etatAffiche.safeParse(corps.projet);
   // Le profil du client tel qu'Anne l'a noté (dernier « Mon lit »), pour choisir les voisins de l'éventail.
@@ -62,6 +79,17 @@ export async function POST(req: Request) {
       .map((p) => (p as { input?: { profil?: Record<string, string> } }).input?.profil)
       .filter(Boolean)
       .at(-1) ?? {};
+  // Lit encastrable : un matelas plus épais que le cadre est refusé, avec une consigne claire pour Anne (pas de tunnel).
+  const maxEncastrable = epaisseurMaxEncastrable(profilClient);
+  const neRentrePas = (ref: string) => {
+    const p = produitParRef(ref);
+    return maxEncastrable !== null && p?.epaisseurCm != null && p.epaisseurCm > maxEncastrable
+      ? {
+          ok: false as const,
+          note: `Le ${p.nom} fait ${p.epaisseurCm} cm : il ne rentre pas dans le cadre de ${maxEncastrable} cm. Cherche avec rechercher_produits (epaisseurMaxCm ${maxEncastrable}) et recommande un matelas qui rentre, même s'il ne coche pas tout : l'épaisseur passe avant le reste. Ne repose pas la question de l'épaisseur.`,
+        }
+      : null;
+  };
 
   // Rien n'entre dans « Mon lit » sans un clic du client sur un bouton qui nomme la pièce (19/12/2026, 23 h 30).
   // Pièces autorisées : celles que le client a cliquées (métadonnée « ajouts » de ses messages), celles du mode projet,
@@ -78,7 +106,7 @@ export async function POST(req: Request) {
 
   // Tenir sur la durée (test du 19/12/2026) : les règles « répondre d'abord » sont rappelées à la fin du contexte,
   // dans le dernier message du client, à chaque tour (et l'état du mode projet s'il est en cours).
-  const modeles = await convertToModelMessages(messages);
+  const modeles = await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true });
   const dernier = modeles.findLastIndex((m) => m.role === "user");
   if (dernier >= 0) {
     const m = modeles[dernier];
@@ -208,6 +236,8 @@ export async function POST(req: Request) {
           phraseMonteeGamme: z.string().optional().describe("Une phrase qui relie la montée en gamme au problème du client"),
         }),
         execute: async (e): Promise<Recommandation | { ok: false; note: string }> => {
+          const refus = neRentrePas(e.choix.ref);
+          if (refus) return refus;
           const choix = vueParRef(e.choix.ref, e.dimension);
           if (!choix) return { ok: false, note: "Produit introuvable." };
           const moinsCher = e.moinsCher && vueParRef(e.moinsCher.ref, e.dimension);
@@ -250,6 +280,8 @@ export async function POST(req: Request) {
           }),
         }),
         execute: async (e): Promise<Deballe | { ok: false; note: string }> => {
+          const refus = neRentrePas(e.produitRef);
+          if (refus) return refus;
           const produit = vueParRef(e.produitRef, e.dimension);
           if (!produit) return { ok: false, note: "Produit introuvable." };
           const voisins3 = voisinsEventail(e.produitRef, e.dimension, profilClient);
