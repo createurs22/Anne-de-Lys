@@ -41,11 +41,13 @@ export function FicheComplete({
   points = [],
   onFermer,
   onChoisir,
+  comparaison,
 }: {
   produit: VueProduit;
   points?: string[];
   onFermer: () => void;
   onChoisir?: () => void;
+  comparaison?: { plus: string[]; moins: string[] }; // « Par rapport au choix d'Anne » (éventail, « En savoir plus »)
 }) {
   const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]>(produit.photoCoupe || points.length ? "En coupe" : "Fiche technique");
   useEffect(() => {
@@ -86,6 +88,33 @@ export function FicheComplete({
           ))}
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4" role="tabpanel">
+          {comparaison && (comparaison.plus.length > 0 || comparaison.moins.length > 0) && (
+            <div className="mb-4 rounded-2xl border border-gold bg-white p-4">
+              <p className="text-[11px] font-medium tracking-[0.18em] text-gold-deep">PAR RAPPORT AU CHOIX D&apos;ANNE</p>
+              <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                {comparaison.plus.length > 0 && (
+                  <div>
+                    <p className="text-sm font-medium text-navy">En plus</p>
+                    <ul className="m-0 list-disc pl-4 text-sm text-graphite">
+                      {comparaison.plus.map((x) => (
+                        <li key={x}>{x}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {comparaison.moins.length > 0 && (
+                  <div>
+                    <p className="text-sm font-medium text-navy">En moins</p>
+                    <ul className="m-0 list-disc pl-4 text-sm text-graphite">
+                      {comparaison.moins.map((x) => (
+                        <li key={x}>{x}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
           {onglet === "En coupe" && (
             <div className="flex flex-col gap-4">
               {produit.photoCoupe && (

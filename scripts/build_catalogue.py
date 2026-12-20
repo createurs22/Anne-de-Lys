@@ -78,7 +78,9 @@ for r in ws.iter_rows(min_row=5, values_only=True):
                                   "coloris": [], "prix": {}, "fabriqueEnFrance": cat in ("matelas", "sommier", "matelas_relaxation", "sommier_relaxation", "pack") and not (modele or "").upper().startswith(("AURORE", "ELITE")), "source": "Epeda"})
     d = desc.get(str(ean)) or desc.get("expo:" + str(ean))
     if d and (not p["description"] or len(d) > len(p["description"])): p["description"] = d
-    if coul and coul.strip() not in p["coloris"]: p["coloris"].append(re.sub(r"\s+", " ", coul.strip()).title())
+    # Bug du « 336 coloris » (19/12/2026) : on compare le nom NORMALISÉ, sinon chaque ligne du tarif ajoutait un doublon.
+    nom_coul = re.sub(r"\s+", " ", coul.strip()).title() if coul else None
+    if nom_coul and nom_coul not in p["coloris"]: p["coloris"].append(nom_coul)
     k = dim_key(inti, l, L, cat)
     p["prix"][k] = min(p["prix"].get(k, 10**9), round(float(prix)))
 
@@ -102,10 +104,19 @@ for r in list(ws.iter_rows(min_row=5, values_only=True)):
 # le référentiel contient des erreurs (signalées à Youri).
 EPAISSEUR_CATALOGUE = {"Macassar": 31, "Gaya": 31, "Chaillot": 29, "Bassinot": 29, "Zéphyr": 29, "Molitor": 29,
     "Nymphe": 29, "Dauphine": 27, "Flore": 27, "Orphéon": 27, "Brume": 27, "Broadway": 26, "Marquette": 26,
-    "Embrun": 26, "Gatsby": 25, "Atoll": 25, "Galactique": 32, "Perséides": 33, "Lyrides": 32, "Astrée": 33}
+    "Embrun": 26, "Gatsby": 25, "Atoll": 25, "Galactique": 33,  # décision d'Alex du 19/12/2026 (le catalogue Epeda 2025 dit 32)
+    "Perséides": 33, "Lyrides": 32, "Astrée": 33}
 for p in produits.values():
     if p["categorie"] in ("matelas", "pack") and p["nom"] in EPAISSEUR_CATALOGUE:
         p["epaisseurCm"] = EPAISSEUR_CATALOGUE[p["nom"]]
+        if p.get("description"):  # la hauteur écrite dans la description suit la même décision
+            p["description"] = re.sub(r"Hauteur \d+ cm", f"Hauteur {p['epaisseurCm']} cm", p["description"])
+# Têtes de lit : Douceur et Carré Chic font 6 cm (décision d'Alex du 19/12/2026, 18 h 07).
+for p in produits.values():
+    if p["categorie"] == "tete_de_lit" and p["nom"] in ("Douceur", "Carré Chic"):
+        p["epaisseurCm"] = 6
+        if p.get("description"):
+            p["description"] = re.sub(r"Epaisseur\s*:\s*[\d.,]+\s*cm", "Epaisseur : 6 cm", p["description"])
 
 res = sorted(produits.values(), key=lambda p: (p["categorie"], p["collection"], p["nom"]))
 
@@ -115,6 +126,11 @@ from photos_catalogue import ajouter_photos
 ajouter_photos(res)
 from details_catalogue import ajouter_details
 ajouter_details(res)
+# Vocabulaire des sommiers (Alex, 19/12/2026) : ferme, médium ou moelleux ; jamais « équilibré » (mot de matelas).
+for p in res:
+    if p["categorie"] in ("sommier", "sommier_relaxation"):
+        if p.get("confort") in ("équilibré", "medium"): p["confort"] = "médium"
+        if p.get("description"): p["description"] = re.sub(r"(?i)confort (équilibré|medium)", "confort médium", p["description"])
 json.dump(res, open(out, "w"), ensure_ascii=False, indent=0)
 c = collections.Counter(p["categorie"] for p in res)
 print(len(res), dict(c))

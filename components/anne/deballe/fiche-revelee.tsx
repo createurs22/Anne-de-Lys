@@ -7,12 +7,32 @@
 // n'a pas atteint le bas de la fiche (onBas).
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
-import { dimensionLisible, phraseGarnissage, type VueProduit, cm } from "@/lib/vue-produit";
+import { avecArticle, cm, dimensionLisible, phraseGarnissage, type VueProduit } from "@/lib/vue-produit";
+import { accueilDe } from "@/lib/accueil";
 import type { Raison } from "@/lib/recommandation";
 import { PhotoProduit } from "@/components/anne/carte-produit";
 import { PrixAnne } from "@/components/anne/prix-anne";
 import { FicheTechnique } from "@/components/anne/reco/fiche-complete";
 import { SchemaCoupe } from "./schemas";
+
+// Icônes au trait (garanties) : un matelas, puis un matelas sur son sommier.
+export function IconeMatelas() {
+  return (
+    <svg aria-hidden viewBox="0 0 48 24" className="h-6 w-12" fill="none" stroke="#162442" strokeWidth="1.5" strokeLinejoin="round">
+      <rect x="2" y="7" width="44" height="10" rx="3" />
+      <path d="M8 7v10M40 7v10" stroke="#A68234" />
+    </svg>
+  );
+}
+export function IconeEnsemble() {
+  return (
+    <svg aria-hidden viewBox="0 0 48 24" className="h-6 w-12" fill="none" stroke="#162442" strokeWidth="1.5" strokeLinejoin="round">
+      <rect x="2" y="3" width="44" height="8" rx="3" />
+      <rect x="4" y="11" width="40" height="7" rx="1.5" stroke="#A68234" />
+      <path d="M8 18v4M40 18v4" />
+    </svg>
+  );
+}
 
 function Titre({ children }: { children: React.ReactNode }) {
   return <p className="text-[11px] font-medium tracking-[0.18em] text-gold-deep">{children}</p>;
@@ -122,7 +142,19 @@ export function FicheRevelee({
             </ul>
           </section>
         )}
-        <SchemaCoupe capitonne={p.capitonne} garnissage={phraseGarnissage(p.garnissage)} />
+        <SchemaCoupe
+          capitonne={p.capitonne}
+          garnissage={phraseGarnissage(p.garnissage)}
+          accueil={accueilDe(p.ref)}
+          titre={`${avecArticle(p.nom).charAt(0).toUpperCase() + avecArticle(p.nom).slice(1)}, en coupe`}
+          vignette={
+            p.photo ? (
+              <span className="block size-12 shrink-0 overflow-hidden rounded-xl bg-ivory">
+                <PhotoProduit produit={p} className="size-12" sizes="48px" />
+              </span>
+            ) : undefined
+          }
+        />
         <section className="flex flex-col gap-3">
           <Titre>FICHE TECHNIQUE</Titre>
           <FicheTechnique produit={p} />
@@ -130,10 +162,18 @@ export function FicheRevelee({
         <section className="flex flex-col gap-2">
           <Titre>GARANTIES</Titre>
           {epeda ? (
-            <p className="text-[15px] text-navy">
-              <span className="font-serif text-[28px]">7 ans</span> pour le matelas seul,{" "}
-              <span className="font-serif text-[28px]">10 ans</span> avec le sommier assorti.
-            </p>
+            <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0">
+              <li className="flex flex-col items-start gap-2 rounded-2xl border border-linen p-3">
+                <IconeMatelas />
+                <span className="font-serif text-[28px] leading-none text-navy">7 ans</span>
+                <span className="text-sm text-graphite">pour le matelas seul</span>
+              </li>
+              <li className="flex flex-col items-start gap-2 rounded-2xl border border-linen p-3">
+                <IconeEnsemble />
+                <span className="font-serif text-[28px] leading-none text-navy">10 ans</span>
+                <span className="text-sm text-graphite">avec le sommier</span>
+              </li>
+            </ul>
           ) : (
             <p className="text-sm text-graphite">Les garanties de ce fabricant vous seront précisées par Anne.</p>
           )}

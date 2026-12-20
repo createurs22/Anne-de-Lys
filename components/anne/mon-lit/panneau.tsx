@@ -36,6 +36,8 @@ const LIBELLES_PROFIL: Record<string, string> = {
   logement: "Logement",
   chambres: "Chambres",
   chambre: "Cette chambre",
+  encastrable: "Lit encastrable",
+  matelasActuel: "Matelas gardé",
 };
 
 export type StatutEnregistrement = "non" | "ok" | "local" | "erreur";
@@ -89,7 +91,7 @@ function CarteLigne({ ligne }: { ligne: LigneMonLit }) {
           {(ETIQUETTE[ligne.categorie] ?? ligne.categorie).toUpperCase()}
         </span>
         <span className="text-[15px] font-medium text-navy">
-          {ligne.quantite > 1 ? `${ligne.quantite} × ` : ""}
+          {ligne.quantite > 1 && ligne.categorie !== "pieds" ? `${ligne.quantite} × ` : ""}
           {ligne.nom}
         </span>
         {ligne.dimension && <span className="text-xs text-graphite">{dimensionLisible(ligne.dimension)} cm</span>}
@@ -156,7 +158,7 @@ export function GarderMonLit({
 }: {
   connecte: boolean;
   enregistre: StatutEnregistrement;
-  onEnregistrer: () => Promise<void>;
+  onEnregistrer: () => Promise<unknown>;
   retour: string;
 }) {
   const [email, setEmail] = useState("");
@@ -200,11 +202,12 @@ export function GarderMonLit({
           onSubmit={async (e) => {
             e.preventDefault();
             setEtape("envoi");
-            await onEnregistrer(); // d'abord sur l'appareil : rien ne se perd
+            const projet = await onEnregistrer(); // d'abord sur l'appareil : rien ne se perd
+            // Le lit part avec la demande de lien : il rejoint le compte à l'ouverture du lien, sur tout appareil.
             const r = await fetch("/api/auth/lien", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ email, retour }),
+              body: JSON.stringify({ email, retour, projet: projet ?? undefined }),
             }).catch(() => null);
             const d = r ? await r.json().catch(() => ({})) : {};
             if (r?.ok) setEtape("envoye");
@@ -259,7 +262,7 @@ export function PanneauMonLit({
   enregistre: StatutEnregistrement;
   connecte: boolean;
   retour: string;
-  onEnregistrer: () => Promise<void>;
+  onEnregistrer: () => Promise<unknown>;
   onFermer: () => void;
 }) {
   const [edition, setEdition] = useState(false);
@@ -273,7 +276,10 @@ export function PanneauMonLit({
   const presentes = new Set<CleCouche>(
     lignes.flatMap((l) => (l.categorie === "pack" ? ["matelas", "sommier"] : [l.categorie])) as CleCouche[]
   );
-  const profil = Object.entries(etat?.profil ?? {}).filter(([, v]) => v);
+  const brut = etat?.profil ?? {};
+  const profil = Object.entries(brut)
+    .filter(([k, v]) => v && LIBELLES_PROFIL[k])
+    .map(([k, v]) => [k, k === "budget" && brut.budgetPour === "matelas" ? `${v} (matelas seul)` : v] as const);
   const sousTitre = sousTitreLit(etat);
 
   return (

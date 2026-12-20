@@ -11,7 +11,14 @@ import { avecArticle } from "@/lib/vue-produit";
 const JUMEAUX = ["matelas-atoll", "matelas-brume", "matelas-embrun", "matelas-flore", "matelas-gaya", "matelas-nymphe", "matelas-zephyr", "matelas-chaillot", "matelas-broadway"];
 const GAMMES = ["Art Déco", "Dédicace"];
 
-export type Profil = { probleme?: string; dormeurs?: string; confort?: string };
+export type Profil = { probleme?: string; dormeurs?: string; confort?: string; encastrable?: string };
+
+// Lit encastrable : l'épaisseur maximale du matelas, lue dans ce que le client a dit (« 23 cm ») ; 23 cm par défaut.
+export function epaisseurMaxEncastrable(profil: Profil): number | null {
+  if (!profil.encastrable) return null;
+  const n = Number(profil.encastrable.replace(",", ".").match(/(\d+(?:\.\d+)?)\s*cm/i)?.[1] ?? NaN);
+  return n >= 10 && n <= 40 ? n : 23;
+}
 
 const normal = (s?: string | null) => (s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const soutien = (p: Produit) => normal(p.confort).split("soutien")[1]?.trim() ?? "";
@@ -39,7 +46,9 @@ const accueil = (p: Produit) => normal(p.confort).split("soutien")[0];
 const distance = (a: Produit, b: Produit) => Math.abs(rang(accueil(a)) - rang(accueil(b))) + Math.abs(rang(soutien(a)) - rang(soutien(b)));
 
 export function voisinsEventail(choixRef: string, dimension: string, profil: Profil = {}) {
-  const tous = candidats(dimension);
+  // Lit encastrable : jamais un voisin qui ne rentre pas dans le cadre (test du 20/12/2026, 2 h 55).
+  const max = epaisseurMaxEncastrable(profil);
+  const tous = candidats(dimension).filter((x) => max === null || x.p.ref === choixRef || (x.p.epaisseurCm ?? 99) <= max);
   const choix = tous.find((x) => x.p.ref === choixRef);
   if (!choix) return { moinsCher: undefined, montee: undefined, monteeAutre: undefined };
 
@@ -77,8 +86,8 @@ export function voisinsEventail(choixRef: string, dimension: string, profil: Pro
 }
 
 // Zones et label (catalogues Epeda 2025) : Dédicace 7 zones et Origine France Garantie ; Macassar 5 ; Art Déco 3.
-export const zonesDe = (p: Produit) => (p.collection === "Dédicace" ? 7 : p.ref === "matelas-macassar" ? 5 : 3);
-export const labelDe = (p: Produit) => (p.collection === "Dédicace" ? "Origine France Garantie" : undefined);
+import { labelDe, zonesDe } from "@/lib/gamme";
+export { labelDe, zonesDe };
 
 const cm = (n: number) => `${String(n).replace(".", ",")} cm`;
 

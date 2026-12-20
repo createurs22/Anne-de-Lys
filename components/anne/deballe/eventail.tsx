@@ -5,6 +5,7 @@
 // Au centre le choix d'Anne (filet or 2 px, « Le choix d'Anne »), d'un côté « Le même confort, moins cher »,
 // de l'autre « Si vous voulez vous faire plaisir ». Toucher une carte (ou glisser) la fait venir au centre.
 // Le matelas n'entre dans « Mon lit » qu'au toucher de « C'est celui-là ».
+import { Check } from "lucide-react";
 import { useRef, useState } from "react";
 import { avecArticle, euros, type VueProduit, cm } from "@/lib/vue-produit";
 import type { Deballe } from "@/lib/recommandation";
@@ -12,6 +13,8 @@ import { PhotoProduit } from "@/components/anne/carte-produit";
 import { MarqueProduit } from "@/components/anne/marque-produit";
 import { PrixAnne } from "@/components/anne/prix-anne";
 import { cn } from "@/lib/utils";
+import { comparer } from "@/lib/gamme";
+import { FicheComplete } from "@/components/anne/reco/fiche-complete";
 
 type Carte = {
   p: VueProduit;
@@ -57,6 +60,7 @@ export function Eventail({
 }) {
   // « Voir un autre confort » remplace la carte du dessus par la deuxième montée en gamme pertinente (toujours 3 cartes).
   const [autre, setAutre] = useState(false);
+  const [fiche, setFiche] = useState<VueProduit | null>(null);
   const dessus = autre && d.monteeAutre ? d.monteeAutre : d.montee;
   const zonesDessus = autre && d.monteeAutre ? d.zones.monteeAutre : d.zones.montee;
   const cartes: Carte[] = [
@@ -92,9 +96,14 @@ export function Eventail({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="-mx-5 overflow-x-clip py-2 md:mx-0">
+      {/* Les cartes de côté doivent se voir (test du 19/12/2026, 18 h) */}
+      <div className="flex justify-between text-xs text-graphite" aria-hidden>
+        <span>{cartes.some((x) => x.role === "moinsCher") ? "← Moins cher" : ""}</span>
+        <span>{cartes.some((x) => x.role === "montee") ? "Plus de confort →" : ""}</span>
+      </div>
+      <div className="-mx-5 -mt-2 overflow-x-clip py-2 md:mx-0">
         <div
-          className="relative mx-auto h-[400px] w-full max-w-[360px] touch-pan-y select-none"
+          className="relative mx-auto h-[450px] w-full max-w-[360px] -translate-x-4 touch-pan-y select-none md:translate-x-0"
           onPointerDown={(e) => (depart.current = e.clientX)}
           onPointerUp={(e) => glisser(e.clientX)}
           onPointerCancel={() => (depart.current = null)}
@@ -105,8 +114,11 @@ export function Eventail({
             const k = i - centre;
             const auCentre = k === 0;
             return (
-              <button
+              <div
                 key={carte.p.ref}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !auCentre && setCentre(i)}
                 onClick={() => {
                   if (aGlisse.current) return void (aGlisse.current = false);
                   if (!auCentre) setCentre(i);
@@ -119,15 +131,28 @@ export function Eventail({
                 }
                 className={cn(
                   "adl-carte-eventail absolute left-1/2 top-0 flex w-[220px] -ml-[110px] flex-col overflow-hidden rounded-[20px] bg-white text-left",
-                  carte.role === "choix"
-                    ? "border-2 border-gold"
-                    : "border border-linen",
+                  // Le choix d'Anne garde toujours son liseré or ; la sélection du client est un liseré bleu nuit
+                  // avec une coche pleine : sur le choix d'Anne, le bleu se pose juste à l'intérieur de l'or (19/12/2026, 23 h 30).
+                  carte.role === "choix" ? "border-2 border-gold" : "border border-linen",
+                  auCentre && carte.role !== "choix" && "border-2 border-navy",
                 )}
                 style={{
                   transform: `translateX(${k * 104}px) translateY(${auCentre ? 0 : 14}px) rotate(${k * 6}deg) scale(${auCentre ? 1 : 0.88})`,
                   zIndex: auCentre ? 3 : 2 - Math.abs(k),
                 }}
               >
+                {auCentre && carte.role === "choix" && (
+                  <span aria-hidden className="pointer-events-none absolute inset-0 z-20 rounded-[18px] ring-2 ring-inset ring-navy" />
+                )}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "absolute right-3 top-3 z-10 flex size-7 items-center justify-center rounded-full border",
+                    auCentre ? "border-navy bg-navy text-ivory" : "border-[#CFCAC0] bg-white",
+                  )}
+                >
+                  {auCentre && <Check className="size-4" strokeWidth={3} />}
+                </span>
                 {carte.p.photo ? (
                   <PhotoProduit
                     produit={carte.p}
@@ -169,11 +194,25 @@ export function Eventail({
                       className="mt-2"
                     />
                   )}
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFiche(carte.p);
+                    }}
+                    className="mt-1 min-h-11 self-start text-sm text-gold-deep underline underline-offset-4"
+                  >
+                    En savoir plus
+                  </button>
                 </span>
-              </button>
+              </div>
             );
           })}
         </div>
+      </div>
+      <div className="-mt-3 flex justify-center gap-2" aria-hidden>
+        {cartes.map((x, i) => (
+          <span key={x.p.ref} className={cn("size-2 rounded-full", i === centre ? "bg-navy" : "bg-linen")} />
+        ))}
       </div>
       <p
         className="adl-entree text-[15px] leading-relaxed text-graphite"
@@ -202,6 +241,13 @@ export function Eventail({
           ? "Votre choix est fait"
           : `C'est celui-là : ${avecArticle(c.p.nom)}`}
       </button>
+      {fiche && (
+        <FicheComplete
+          produit={fiche}
+          comparaison={fiche.ref === d.produit.ref ? undefined : comparer(d.produit, fiche)}
+          onFermer={() => setFiche(null)}
+        />
+      )}
     </div>
   );
 }

@@ -12,8 +12,10 @@ import { z } from "zod";
 import { ANNE_PROMPT, CONSIGNES_INVITATION_CONJOINT, RAPPEL_REGLES } from "@/lib/anne-prompt";
 import { consignesBudget } from "@/lib/budget";
 import { alignement } from "@/lib/serveur/alignement";
-import { differences, voisinsEventail, zonesDe } from "@/lib/serveur/eventail";
+import { differences, epaisseurMaxEncastrable, voisinsEventail, zonesDe } from "@/lib/serveur/eventail";
 import { produitParRef } from "@/lib/catalogue";
+import { libelleAjout } from "@/lib/piece";
+import { filtrerMonLit } from "@/lib/filtre-lit";
 import { INVITATION_CONJOINT } from "@/lib/fonctionnalites";
 import { CATALOGUE, normaliserDimension } from "@/lib/catalogue";
 import { compterPieces, prixLivraison, supplementChambreMemeJour } from "@/lib/livraison";
@@ -49,7 +51,24 @@ const MODELE = process.env.ANNE_MODEL ?? "anthropic/claude-sonnet-5.5";
 
 export async function POST(req: Request) {
   const corps: { messages: UIMessage[]; presentation?: string; projet?: unknown } = await req.json();
-  const { messages, presentation: demandee } = corps;
+  const { presentation: demandee } = corps;
+  // Conversation réparée avant de repartir chez le modèle (test d'Alex du 20/12/2026, 2 h 55) : une réponse coupée net
+  // laissait un outil sans résultat dans l'historique, et TOUTES les saisies suivantes échouaient (« Anne n'a pas pu répondre »).
+  // On retire les appels d'outil inachevés et les messages d'Anne restés vides.
+  const messages = (corps.messages ?? [])
+    .map((m) =>
+      m.role !== "assistant"
+        ? m
+        : {
+            ...m,
+            parts: m.parts.filter((p) => {
+              if (!p.type.startsWith("tool-") && p.type !== "dynamic-tool") return true;
+              const st = (p as { state?: string }).state;
+              return st === "output-available" || st === "output-error";
+            }),
+          }
+    )
+    .filter((m) => m.role !== "assistant" || m.parts.some((p) => (p.type === "text" && p.text.trim()) || p.type.startsWith("tool-")));
   const presentation: Presentation = demandee === "revelation" ? "revelation" : "deballe";
   const projet = etatAffiche.safeParse(corps.projet);
   // Le profil du client tel qu'Anne l'a noté (dernier « Mon lit »), pour choisir les voisins de l'éventail.
@@ -60,10 +79,34 @@ export async function POST(req: Request) {
       .map((p) => (p as { input?: { profil?: Record<string, string> } }).input?.profil)
       .filter(Boolean)
       .at(-1) ?? {};
+  // Lit encastrable : un matelas plus épais que le cadre est refusé, avec une consigne claire pour Anne (pas de tunnel).
+  const maxEncastrable = epaisseurMaxEncastrable(profilClient);
+  const neRentrePas = (ref: string) => {
+    const p = produitParRef(ref);
+    return maxEncastrable !== null && p?.epaisseurCm != null && p.epaisseurCm > maxEncastrable
+      ? {
+          ok: false as const,
+          note: `Le ${p.nom} fait ${p.epaisseurCm} cm : il ne rentre pas dans le cadre de ${maxEncastrable} cm. Cherche avec rechercher_produits (epaisseurMaxCm ${maxEncastrable}) et recommande un matelas qui rentre, même s'il ne coche pas tout : l'épaisseur passe avant le reste. Ne repose pas la question de l'épaisseur.`,
+        }
+      : null;
+  };
+
+  // Rien n'entre dans « Mon lit » sans un clic du client sur un bouton qui nomme la pièce (19/12/2026, 23 h 30).
+  // Pièces autorisées : celles que le client a cliquées (métadonnée « ajouts » de ses messages), celles du mode projet,
+  // et celles déjà validées par le site dans un « Mon lit » précédent.
+  const autorisees = new Set<string>([
+    ...messages.filter((m) => m.role === "user").flatMap((m) => (m.metadata as { ajouts?: string[] } | undefined)?.ajouts ?? []),
+    ...(projet.success ? projet.data.lignes.map((l) => l.ref) : []),
+    ...messages
+      .flatMap((m) => m.parts)
+      .filter((p) => p.type === "tool-mettre_a_jour_mon_lit")
+      .flatMap((p) => (p as { output?: { etat?: EtatMonLit } }).output?.etat?.lignes.map((l) => l.ref) ?? []),
+  ]);
+  const filtrerLit = (etat: EtatMonLit) => filtrerMonLit(etat, autorisees);
 
   // Tenir sur la durée (test du 19/12/2026) : les règles « répondre d'abord » sont rappelées à la fin du contexte,
   // dans le dernier message du client, à chaque tour (et l'état du mode projet s'il est en cours).
-  const modeles = await convertToModelMessages(messages);
+  const modeles = await convertToModelMessages(messages, { ignoreIncompleteToolCalls: true });
   const dernier = modeles.findLastIndex((m) => m.role === "user");
   if (dernier >= 0) {
     const m = modeles[dernier];
@@ -79,7 +122,7 @@ export async function POST(req: Request) {
     messages: modeles,
     // Anne s'arrête dès qu'elle a posé sa question : le client répond en cliquant.
     // Elle s'arrête aussi après une présentation : le client répond avec les boutons de la présentation.
-    stopWhen: [isStepCount(8), hasToolCall("poser_question"), hasToolCall("resumer_profil"), hasToolCall("presenter_recommandation"), hasToolCall("presenter_deballe")],
+    stopWhen: [isStepCount(8), hasToolCall("poser_question"), hasToolCall("choisir_confort"), hasToolCall("montrer_piece"), hasToolCall("resumer_profil"), hasToolCall("presenter_recommandation"), hasToolCall("presenter_deballe")],
     tools: {
       rechercher_produits: tool({
         description:
@@ -148,6 +191,14 @@ export async function POST(req: Request) {
         description:
           "Pose UNE question au client avec des réponses toutes prêtes, affichées en boutons cliquables. À utiliser pour chaque question. Une seule information par question. Appeler en dernier : la conversation s'arrête jusqu'à la réponse du client.",
         inputSchema: z.object({
+          reaction: z
+            .string()
+            .optional()
+            .describe("Ta réaction courte (15 mots au plus) à la réponse précédente du client, avec ses mots : affichée dans la même bulle, au-dessus de la question"),
+          rassurer: z
+            .boolean()
+            .optional()
+            .describe("true UNE seule fois par conversation, juste après la première réponse du client sur son problème : le site affiche la réassurance sur le choix en ligne"),
           question: z.string().describe("Une seule question, courte (15 mots max), sur une seule information"),
           reponses: z
             .array(
@@ -185,6 +236,8 @@ export async function POST(req: Request) {
           phraseMonteeGamme: z.string().optional().describe("Une phrase qui relie la montée en gamme au problème du client"),
         }),
         execute: async (e): Promise<Recommandation | { ok: false; note: string }> => {
+          const refus = neRentrePas(e.choix.ref);
+          if (refus) return refus;
           const choix = vueParRef(e.choix.ref, e.dimension);
           if (!choix) return { ok: false, note: "Produit introuvable." };
           const moinsCher = e.moinsCher && vueParRef(e.moinsCher.ref, e.dimension);
@@ -227,6 +280,8 @@ export async function POST(req: Request) {
           }),
         }),
         execute: async (e): Promise<Deballe | { ok: false; note: string }> => {
+          const refus = neRentrePas(e.produitRef);
+          if (refus) return refus;
           const produit = vueParRef(e.produitRef, e.dimension);
           if (!produit) return { ok: false, note: "Produit introuvable." };
           const voisins3 = voisinsEventail(e.produitRef, e.dimension, profilClient);
@@ -249,9 +304,15 @@ export async function POST(req: Request) {
               : t.marque
                 ? [{ n: 2, titre: "La marque", texte: t.marque, visuel: "aucun" as const, pause: "voir" as const }]
                 : []),
-            { n: 3, titre: "La pédagogie", texte: t.pedagogie, visuel: "zones" as const },
-            { n: 4, titre: "La technologie", texte: "Voici comment est fait un matelas à ressorts ensachés.", visuel: "coupe" as const },
-            { n: 41, titre: "Le teasing", texte: t.teasing, visuel: "aucun" as const, pause: "decouvrir" as const },
+            // Après les zones, Anne attend le client (« Continuer ») ; la coupe quitte la déballe pour la fiche (19/12/2026, 18 h).
+            { n: 3, titre: "La pédagogie", texte: t.pedagogie, visuel: "zones" as const, pause: "continuer" as const },
+            {
+              n: 41,
+              titre: "Le teasing",
+              texte: `${t.teasing.trim().replace(/\s*Touchez ci-dessous pour le découvrir\.?$/i, "")} Touchez ci-dessous pour le découvrir.`,
+              visuel: "aucun" as const,
+              pause: "decouvrir" as const,
+            },
             { n: 42, titre: "La révélation", texte: "Le voici.", visuel: "revelation" as const },
             {
               n: 44,
@@ -285,6 +346,15 @@ export async function POST(req: Request) {
             messages,
           };
         },
+      }),
+      choisir_confort: tool({
+        description:
+          "Le client ne sait pas quel confort il aime : après l'avoir aidé avec ses repères, propose 3 sensations de l'échelle des conforts et ta proposition. Le site affiche le sélecteur des conforts ; le client valide (« C'est ça ») ou fait glisser. Appeler en dernier.",
+        inputSchema: z.object({
+          proposition: z.number().int().min(1).max(7).describe("La position que tu proposes sur l'échelle de 1 (très ferme) à 7 (ultra-moelleux)"),
+          sensations: z.array(z.number().int().min(1).max(7)).min(2).max(3).describe("Les 2 ou 3 positions que tu as décrites au client"),
+        }),
+        execute: async () => ({ ok: true, note: "Sélecteur affiché. Attends le choix du client." }),
       }),
       resumer_profil: tool({
         description:
@@ -355,12 +425,38 @@ export async function POST(req: Request) {
           };
         },
       }),
+      montrer_piece: tool({
+        description:
+          "Montre au client UNE pièce du catalogue (photo, nom, prix) avec le bouton « J'ajoute la tête de lit Prestige à mon lit ». C'est la seule façon de faire entrer une pièce dans « Mon lit » : rien n'y entre sans ce clic. À utiliser quand le client demande d'ajouter une pièce (« ajoute la Prestige ») ou quand tu lui proposes une pièce.",
+        inputSchema: z.object({
+          ref: z.string().describe("Référence du produit dans le catalogue (rechercher_produits)"),
+          dimension: z.string().optional().describe("Dimension du lit, ex. 160x200"),
+          phrase: z.string().optional().describe("Une phrase courte qui nomme la pièce, catégorie avant le nom"),
+        }),
+        execute: async ({ ref, dimension, phrase }) => {
+          const p = produitParRef(ref);
+          if (!p) return { erreur: "Référence inconnue : refais rechercher_produits." };
+          const vue = vueParRef(ref, dimension ? normaliserDimension(dimension) : undefined);
+          if (!vue) return { erreur: "Référence inconnue : refais rechercher_produits." };
+          return { produit: vue, bouton: libelleAjout(p.categorie, p.nom), phrase: phrase ?? null };
+        },
+      }),
       mettre_a_jour_mon_lit: tool({
         description:
           "Met à jour le panneau « Mon lit » affiché au client. Envoyer l'état COMPLET du projet à chaque appel.",
         inputSchema: etatMonLit,
         // Les prix affichés viennent du catalogue (prix d'Anne et prix conseillé), pas du texte d'Anne.
-        execute: async (etat) => ({ ok: true, etat: corrigerEtat(etat) }),
+        execute: async (etat) => {
+          const filtre = filtrerLit(corrigerEtat(etat));
+          const refusees = etat.lignes.filter((l) => !filtre.lignes.some((f) => f.ref === l.ref)).map((l) => l.nom);
+          return {
+            ok: true,
+            etat: filtre,
+            ...(refusees.length
+              ? { note: `Non ajouté (le client ne l'a pas encore choisi par un clic) : ${refusees.join(", ")}. Montre la pièce avec montrer_piece.` }
+              : {}),
+          };
+        },
       }),
     },
   });

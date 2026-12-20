@@ -3,20 +3,25 @@ const NAVY = "#162442";
 const OR_PALE = "#EFE3C6";
 const LIN = "#F8F5EE";
 
+const NAVY_MOYEN = "#3A4A6B"; // renforcée, moins que le bassin
+
+// Toutes les zones sont coloriées et distinguées (Alex, 19/12/2026, 15 h) : « assouplie » en or pâle, « renforcée »
+// en bleu nuit, le bassin le plus foncé. Les 7 zones sont symétriques : les zones assouplies de la nuque et des
+// épaules se retrouvent au niveau des mollets et des pieds.
 type Segment = [string, number, string];
 const ZONES_3: Segment[] = [
-  ["Épaules", 200, LIN],
-  ["Bassin et lombaires", 150, NAVY],
-  ["Jambes", 222, LIN],
+  ["Épaules", 200, OR_PALE],
+  ["Bassin", 150, NAVY],
+  ["Jambes", 222, OR_PALE],
 ];
 const ZONES_7: Segment[] = [
   ["Nuque", 52, OR_PALE],
   ["Épaules", 96, OR_PALE],
-  ["Dos", 72, LIN],
-  ["Lombaires", 70, NAVY],
-  ["Bassin", 80, NAVY],
-  ["Cuisses", 98, LIN],
-  ["Jambes", 104, LIN],
+  ["Lombaires", 78, NAVY_MOYEN],
+  ["Bassin", 88, NAVY],
+  ["Cuisses", 84, NAVY_MOYEN],
+  ["Mollets", 92, OR_PALE],
+  ["Pieds", 82, OR_PALE],
 ];
 
 export function SchemaZones({ zones, collection }: { zones: number; collection?: string }) {
@@ -24,7 +29,7 @@ export function SchemaZones({ zones, collection }: { zones: number; collection?:
   const def = sept ? ZONES_7 : ZONES_3;
   const segments = def.map(([nom, w, fond], i) => {
     const x = 34 + def.slice(0, i).reduce((somme, seg) => somme + seg[1], 0);
-    const dense = fond === NAVY;
+    const dense = fond === NAVY || fond === NAVY_MOYEN;
     const rw = dense ? 9 : 12;
     const pas = dense ? 13 : 18;
     const ressorts: number[] = [];
@@ -33,13 +38,12 @@ export function SchemaZones({ zones, collection }: { zones: number; collection?:
   });
   const legende = sept
     ? [
-        { c: OR_PALE, t: "1, 2 · Nuque et épaules assouplies" },
-        { c: NAVY, t: "4, 5 · Lombaires et bassin renforcés" },
-        { c: LIN, t: "3, 6, 7 · Dos, cuisses, jambes" },
+        { c: OR_PALE, t: "Assouplie : 1 nuque, 2 épaules, 6 mollets, 7 pieds" },
+        { c: NAVY, t: "Renforcée : 3 lombaires, 4 bassin, 5 cuisses" },
       ]
     : [
-        { c: NAVY, t: "2 · Zone bassin renforcée : soutien lombaire" },
-        { c: LIN, t: "1, 3 · Épaules, jambes" },
+        { c: OR_PALE, t: "Assouplie : 1 épaules, 3 jambes" },
+        { c: NAVY, t: "Renforcée : 2 zone bassin renforcée" },
       ];
   return (
     <figure className="m-0 flex flex-col gap-3 rounded-[18px] border border-linen bg-white px-4 pb-3.5 pt-4">
@@ -52,7 +56,7 @@ export function SchemaZones({ zones, collection }: { zones: number; collection?:
         role="img"
         aria-label={
           sept
-            ? "Silhouette allongée sur un matelas à 7 zones : nuque et épaules assouplies, lombaires et bassin renforcés"
+            ? "Silhouette allongée sur un matelas à 7 zones : nuque et épaules assouplies, lombaires, bassin et cuisses renforcés, mollets et pieds assouplis"
             : "Silhouette allongée sur un matelas à 3 zones : la zone du bassin et des lombaires est renforcée"
         }
         className="block h-auto w-full"
@@ -118,19 +122,44 @@ function Dessin({ couche }: { couche: number }) {
   );
 }
 
-export function SchemaCoupe({ capitonne, garnissage }: { capitonne: boolean; garnissage?: string | null }) {
+// La coupe du modèle (dans la fiche, depuis le 19/12/2026, 18 h) : son nom, sa photo en vignette, et sa VRAIE matière
+// d'accueil dans la couche du garnissage (ex. « 1 cm de mousse à mémoire de forme » sur la Marquette).
+export function SchemaCoupe({
+  capitonne,
+  garnissage,
+  titre = "Le matelas en coupe",
+  vignette,
+  accueil,
+}: {
+  capitonne: boolean;
+  garnissage?: string | null;
+  titre?: string;
+  vignette?: React.ReactNode;
+  accueil?: string;
+}) {
   const couches = [
     capitonne
       ? { dessin: 1, nom: "Le capitonnage", matiere: "Noué à la main : les couches restent en place, le confort dure." }
       : { dessin: 11, nom: "Le tissu de surface", matiere: "Le premier contact : un tissu stretch, souple, qui suit le corps." },
-    { dessin: 2, nom: "Le garnissage", matiere: garnissage ? `${garnissage}.` : "La matière de confort, sous le tissu." },
+    {
+      dessin: 2,
+      nom: "Le garnissage",
+      matiere: accueil
+        ? `${accueil.charAt(0).toUpperCase() + accueil.slice(1)}${garnissage ? `, avec ${garnissage}` : ""}, sur des ressorts ensachés.`
+        : garnissage
+          ? `${garnissage}.`
+          : "La matière de confort, sous le tissu.",
+    },
     { dessin: 3, nom: "Les ressorts ensachés", matiere: "Chacun dans son sachet : il travaille seul." },
     { dessin: 4, nom: "Le carénage intégral", matiere: "Le caisson de mousse qui tient tout le plateau." },
   ];
   return (
     <figure className="m-0 flex flex-col gap-3 rounded-[18px] border border-linen bg-white px-4 pb-4 pt-4">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <span className="font-serif text-[26px] leading-none text-navy">Le matelas en coupe</span>
+        <span className="flex items-center gap-3">
+          {vignette}
+          <span className="font-serif text-[26px] leading-none text-navy">{titre}</span>
+        </span>
         <span className="text-[11px] tracking-[0.18em] text-gold-deep">DE HAUT EN BAS</span>
       </figcaption>
       <ol className="m-0 flex list-none flex-col divide-y divide-linen p-0">
