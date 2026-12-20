@@ -36,6 +36,8 @@ const LIBELLES_PROFIL: Record<string, string> = {
   logement: "Logement",
   chambres: "Chambres",
   chambre: "Cette chambre",
+  encastrable: "Lit encastrable",
+  matelasActuel: "Matelas gardé",
 };
 
 export type StatutEnregistrement = "non" | "ok" | "local" | "erreur";
@@ -274,7 +276,10 @@ export function PanneauMonLit({
   const presentes = new Set<CleCouche>(
     lignes.flatMap((l) => (l.categorie === "pack" ? ["matelas", "sommier"] : [l.categorie])) as CleCouche[]
   );
-  const profil = Object.entries(etat?.profil ?? {}).filter(([, v]) => v);
+  const brut = etat?.profil ?? {};
+  const profil = Object.entries(brut)
+    .filter(([k, v]) => v && LIBELLES_PROFIL[k])
+    .map(([k, v]) => [k, k === "budget" && brut.budgetPour === "matelas" ? `${v} (matelas seul)` : v] as const);
   const sousTitre = sousTitreLit(etat);
 
   return (

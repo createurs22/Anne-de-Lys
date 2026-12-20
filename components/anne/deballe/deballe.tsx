@@ -343,21 +343,43 @@ export function DeballeAnne({
     // Le bouton « Découvrir mon matelas » monte dans l'écran (défilement doux).
   }, [vus, phase, pause, enDirect, enAttente, regard]);
 
-  // Détecte le client qui remonte : sa zone de défilement recule de plus de 60 px.
+  // Détecte le client qui remonte, d'après SON geste (molette, doigt, touches), jamais d'après la position seule :
+  // quand le contenu raccourcit (« Anne écrit » qui disparaît), le navigateur recule tout seul, ce qui figeait
+  // la présentation et rendait « Reprendre ↓ » sans effet (test d'Alex du 20/12/2026, 1 h 34).
+  // Revenir près du bas relance la présentation.
   useEffect(() => {
     if (!enDirect || fini) return;
     let el: HTMLElement | null = finRef.current?.parentElement ?? null;
     while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY)) el = el.parentElement;
-    const cible: HTMLElement | Window = el ?? window;
-    const lire = () => (el ? el.scrollTop : window.scrollY);
-    let dernier = lire();
-    const surDefilement = () => {
-      const y = lire();
-      if (y < dernier - 60) setRelit(true);
-      if (y > dernier) dernier = y;
+    const zone = el;
+    const cible: HTMLElement | Window = zone ?? window;
+    const presDuBas = () =>
+      zone
+        ? zone.scrollHeight - zone.scrollTop - zone.clientHeight < 120
+        : document.documentElement.scrollHeight - window.scrollY - window.innerHeight < 120;
+    const remonte = () => requestAnimationFrame(() => !presDuBas() && setRelit(true));
+    const surMolette = (e: Event) => (e as WheelEvent).deltaY < -2 && remonte();
+    let doigt: number | null = null;
+    const surToucher = (e: Event) => (doigt = (e as TouchEvent).touches[0]?.clientY ?? null);
+    const surGlisser = (e: Event) => {
+      const y = (e as TouchEvent).touches[0]?.clientY;
+      if (doigt !== null && y !== undefined && y - doigt > 12) remonte();
+      if (y !== undefined) doigt = y;
     };
+    const surTouche = (e: KeyboardEvent) => ["ArrowUp", "PageUp", "Home"].includes(e.key) && remonte();
+    const surDefilement = () => presDuBas() && setRelit(false);
+    cible.addEventListener("wheel", surMolette, { passive: true });
+    cible.addEventListener("touchstart", surToucher, { passive: true });
+    cible.addEventListener("touchmove", surGlisser, { passive: true });
     cible.addEventListener("scroll", surDefilement, { passive: true });
-    return () => cible.removeEventListener("scroll", surDefilement);
+    window.addEventListener("keydown", surTouche);
+    return () => {
+      cible.removeEventListener("wheel", surMolette);
+      cible.removeEventListener("touchstart", surToucher);
+      cible.removeEventListener("touchmove", surGlisser);
+      cible.removeEventListener("scroll", surDefilement);
+      window.removeEventListener("keydown", surTouche);
+    };
   }, [enDirect, fini]);
 
   useEffect(() => {
