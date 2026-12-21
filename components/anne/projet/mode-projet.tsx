@@ -2,12 +2,12 @@
 
 // Le mode projet (prompt complet de la DA du 19/12/2026, 18 h, sections 5 et 6).
 // Entrée : « Vous gardez votre sommier actuel ? ». S'il le garde, on ne vend que le matelas (décision d'Alex, 18 h 36).
-// Sinon, ordre : matelas ✓ → sommier → pieds → tête de lit → coloris. Pas d'étape protection (le protège est un cadeau).
+// Sinon, nouvel ordre (21/12/2026) : matelas ✓ → sommier → tête de lit → coloris → pieds. Pas d'étape protection (cadeau).
 // Rien n'est coché d'avance. Le lit se dessine à mesure ; « Votre lit prend forme » compte les couches.
 import { Check, Gift } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { avecArticle, dimensionLisible, euros, type VueProduit, cm } from "@/lib/vue-produit";
+import { dimensionLisible, euros, type VueProduit, cm } from "@/lib/vue-produit";
 import { totalConseilleMonLit, totalMonLit, type EtatMonLit } from "@/lib/mon-lit";
 import { prixLivraison } from "@/lib/livraison";
 import {
@@ -18,6 +18,9 @@ import {
   couchesRemplies,
   ETAPES,
   HAUTEURS_PIEDS,
+  hauteurLit,
+  libellePieds,
+  TITRES_ETAPES,
   nomTissu,
   phraseSommier,
   sommierChoisi,
@@ -151,6 +154,27 @@ function Lien({ children, onClick }: { children: React.ReactNode; onClick: () =>
   );
 }
 
+// Deux réponses (Alex, 21/12/2026) : celle qu'on espère à droite, pleine ; l'autre à gauche, en contour, aussi lisible.
+function Paire({ gauche, droite }: { gauche: { l: string; f: () => void }; droite: { l: string; f: () => void } }) {
+  return (
+    <div className="ml-12 flex flex-wrap justify-end gap-2">
+      <button onClick={gauche.f} className="min-h-11 rounded-full border border-navy bg-white px-5 text-sm text-navy">
+        {gauche.l}
+      </button>
+      <button onClick={droite.f} className="min-h-11 rounded-full bg-navy px-5 text-sm font-medium text-ivory">
+        {droite.l}
+      </button>
+    </div>
+  );
+}
+
+// Teinte claire ou foncée d'un tissu, pour présenter d'abord les pieds qui s'y accordent (5.6).
+function clair(hex?: string | null) {
+  if (!hex) return true;
+  const n = parseInt(hex.slice(1), 16);
+  return ((n >> 16) & 255) * 0.299 + ((n >> 8) & 255) * 0.587 + (n & 255) * 0.114 > 140;
+}
+
 function Choix<T extends string | number>({
   valeurs,
   valeur,
@@ -196,19 +220,19 @@ function IconeEtape({ i }: { i: number }) {
           <path d="M7 10v6M11 10v6M15 10v6" />
         </g>
       )}
-      {i === 2 && (
+      {i === 4 && (
         <g {...p}>
           <path d="M4 9h16" />
           <path d="M6 9v9M18 9v9" />
         </g>
       )}
-      {i === 3 && (
+      {i === 2 && (
         <g {...p}>
           <rect x="4" y="4" width="16" height="9" rx="2" />
           <path d="M4 13v6h16v-6" />
         </g>
       )}
-      {i === 4 && (
+      {i === 3 && (
         <g {...p}>
           <circle cx="12" cy="12" r="8" />
           <path d="M12 4a8 8 0 0 1 0 16" fill="currentColor" stroke="none" opacity="0.35" />
@@ -218,13 +242,27 @@ function IconeEtape({ i }: { i: number }) {
   );
 }
 
-function Progression({ etape, faites, allerA }: { etape: number; faites: Record<number, boolean>; allerA: (e: number) => void }) {
+function Progression({
+  etape,
+  faites,
+  sautees,
+  sansPieds,
+  allerA,
+}: {
+  etape: number;
+  faites: Record<number, boolean>;
+  sautees: Record<number, boolean>;
+  sansPieds: boolean;
+  allerA: (e: number) => void;
+}) {
+  const etapes = ETAPES.filter((n) => !(sansPieds && n === "Pieds"));
   return (
-    <ol className="m-0 grid list-none grid-cols-5 p-0" aria-label="Étapes de votre lit">
-      {ETAPES.map((nom, i) => {
+    <ol className={cn("m-0 grid list-none p-0", sansPieds ? "grid-cols-4" : "grid-cols-5")} aria-label="Étapes de votre lit">
+      {etapes.map((nom, i) => {
         const num = i + 1;
         const fait = faites[num] && num !== etape;
         const enCours = num === etape;
+        const saute = !fait && !enCours && sautees[num];
         return (
           <li key={nom} className="relative flex flex-col items-center gap-1">
             {i > 0 && (
@@ -238,10 +276,16 @@ function Progression({ etape, faites, allerA }: { etape: number; faites: Record<
               onClick={() => num > 1 && allerA(num)}
               disabled={num === 1}
               aria-current={enCours ? "step" : undefined}
-              aria-label={`${nom}${fait ? ", fait" : enCours ? ", en cours" : ""}`}
+              aria-label={`${nom}${fait ? ", fait" : enCours ? ", en cours" : saute ? ", facultatif" : ""}`}
               className={cn(
                 "relative flex size-11 items-center justify-center rounded-full border",
-                fait ? "border-navy bg-navy text-ivory" : enCours ? "border-gold border-2 bg-white text-navy" : "border-linen bg-white text-graphite"
+                fait
+                  ? "border-navy bg-navy text-ivory"
+                  : enCours
+                    ? "border-gold border-2 bg-white text-navy"
+                    : saute
+                      ? "border-dashed border-graphite/60 bg-transparent text-graphite"
+                      : "border-linen bg-white text-graphite"
               )}
             >
               <IconeEtape i={i} />
@@ -252,6 +296,7 @@ function Progression({ etape, faites, allerA }: { etape: number; faites: Record<
               )}
             </button>
             <span className={cn("text-[11px]", enCours ? "text-navy" : "text-graphite")}>{nom}</span>
+            {saute && <span className="-mt-1 text-[10px] text-graphite">Facultatif</span>}
           </li>
         );
       })}
@@ -266,14 +311,17 @@ function EtapeSommier({ compo, o, maj, aimeMoelleux, accesDifficile }: PropsEtap
   const sommier = sommierChoisi(compo, o);
   const coffres = o.sommiers.filter((s) => s.role === "coffre");
   const deuxFormats = o.sommiers.some((s) => s.vueJumeles);
-  const format = compo.sommierFormat ?? (accesDifficile ? "deux" : "un");
+  // Rien n'est coché d'avance (B18) : le conseil passe par la phrase d'Anne ; les cartes s'affichent en un sommier.
+  const format = compo.sommierFormat;
   const vueFormat = (s: (typeof o.sommiers)[number]) => (format === "deux" && s.vueJumeles ? s.vueJumeles : s.vue);
+  const hauteur = sommier?.coffre ? hauteurLit(compo, o) : null;
   const jum = (conseille?.vueJumeles?.dimension ?? conseille?.vue.dimension)?.match(/^2x(\d+)x(\d+)$/);
   const dOffice = !!conseille?.vue.dimension?.startsWith("2x"); // 180 et 200 : deux sommiers d'office
   if (!conseille) return <BulleAnne>Je n&apos;ai pas de sommier associé à ce matelas dans ma sélection : passons à la suite.</BulleAnne>;
   return (
     <div className="flex flex-col gap-4">
-      <BulleAnne>{phraseSommier(o.matelas.nom, conseille, aimeMoelleux)}</BulleAnne>
+      <BulleAnne>Le sommier se choisit en fonction de votre matelas. {phraseSommier(o.matelas.nom, conseille, aimeMoelleux)}</BulleAnne>
+      {deuxFormats && jum && accesDifficile && <BulleAnne>Avec votre escalier, je vous conseille deux sommiers {jum[1]} × {jum[2]}.</BulleAnne>}
       {deuxFormats && jum && (
         <div className="flex flex-col gap-2">
           <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Un sommier ou deux">
@@ -292,7 +340,7 @@ function EtapeSommier({ compo, o, maj, aimeMoelleux, accesDifficile }: PropsEtap
           <p className="text-xs text-graphite">Le matelas reste un {dimensionLisible(compo.dimension)}.</p>
         </div>
       )}
-      {(format === "deux" || dOffice) && (accesDifficile || (sommier?.deux ?? false)) && (
+      {(format === "deux" || dOffice) && accesDifficile && !!sommier?.deux && (
         <BulleAnne key="escalier">Deux sommiers : votre escalier vous remerciera.</BulleAnne>
       )}
       {dOffice && jum && (
@@ -316,7 +364,7 @@ function EtapeSommier({ compo, o, maj, aimeMoelleux, accesDifficile }: PropsEtap
               .join(" · ")}
             coche={compo.sommierRef === s.vue.ref}
             onToggle={() =>
-              maj(compo.sommierRef === s.vue.ref ? { sommierRef: null, piedsRef: null } : { sommierRef: s.vue.ref, sommierFormat: format })
+              maj(compo.sommierRef === s.vue.ref ? { sommierRef: null, piedsRef: null } : { sommierRef: s.vue.ref, sommierFormat: format ?? "un", alerteHauteur: false })
             }
           />
         ))}
@@ -339,7 +387,11 @@ function EtapeSommier({ compo, o, maj, aimeMoelleux, accesDifficile }: PropsEtap
                 .join(" · ")}
               coche={compo.sommierRef === s.vue.ref}
               onToggle={() =>
-                maj(compo.sommierRef === s.vue.ref ? { sommierRef: null } : { sommierRef: s.vue.ref, sommierFormat: "un", piedsRef: null, hauteurPieds: undefined })
+                maj(
+                  compo.sommierRef === s.vue.ref
+                    ? { sommierRef: null }
+                    : { sommierRef: s.vue.ref, sommierFormat: "un", piedsRef: null, hauteurPieds: undefined, alerteHauteur: false }
+                )
               }
             />
           ))}
@@ -353,14 +405,75 @@ function EtapeSommier({ compo, o, maj, aimeMoelleux, accesDifficile }: PropsEtap
       )}
       {!sommier && (
         <button
-          onClick={() => maj({ sommierRef: conseille.vue.ref, sommierFormat: format })}
+          onClick={() => maj({ sommierRef: conseille.vue.ref, sommierFormat: format ?? "un" })}
           className="min-h-12 w-full rounded-full border border-navy bg-white px-6 text-[15px] font-medium text-navy"
         >
-          Ajouter le sommier {conseille.vue.nom} à mon lit
+          Ajouter le sommier {conseille.vue.nom}
         </button>
       )}
       <p className="text-xs text-graphite">Garantie portée à 10 ans avec un sommier Epeda.</p>
+      {sommier?.coffre && hauteur !== null && <AlerteHauteur compo={compo} o={o} maj={maj} hauteur={hauteur} />}
+      {sommier && (
+        <div key={`p-${sommier.vue.ref}`} className="adl-entree flex flex-col gap-2">
+          <BulleAnne>
+            <span className="font-medium">
+              {sommier.coffre
+                ? "Votre sommier coffre est choisi : il se pose directement au sol. Passons à la tête de lit : voulez-vous voir les modèles ?"
+                : `Votre sommier est choisi : le sommier ${sommier.vue.nom}. Passons à la tête de lit : voulez-vous voir les modèles ?`}
+            </span>
+          </BulleAnne>
+          <Paire
+            gauche={{ l: "Pas de tête de lit", f: () => maj({ pasDeTete: true, teteRef: null, etape: 4 }) }}
+            droite={{ l: "Voir les têtes de lit", f: () => maj({ pasDeTete: false, etape: 3 }) }}
+          />
+        </div>
+      )}
       {!sommier && <Lien onClick={() => maj({ gardeSommier: true, sommierRef: null, piedsRef: null })}>Finalement, je garde mon sommier</Lien>}
+    </div>
+  );
+}
+
+// L'alerte de hauteur (Alex, 20/12 et 21/12/2026) : sous 50 cm ou au-dessus de 75 cm, une seule fois par lit.
+function AlerteHauteur({ compo, o, maj, hauteur }: PropsEtape & { hauteur: number }) {
+  if (compo.alerteHauteur || (hauteur >= 50 && hauteur <= 75)) return null;
+  const bas = hauteur < 50;
+  const s = sommierChoisi(compo, o);
+  const ok = () => maj({ alerteHauteur: true });
+  if (s?.coffre) {
+    const autre = o.sommiers
+      .filter((x) => x.role === "coffre" && x.vue.ref !== s.vue.ref && x.hauteurCm && s.hauteurCm && (bas ? x.hauteurCm > s.hauteurCm : x.hauteurCm < s.hauteurCm))
+      .at(0);
+    return (
+      <div className="adl-entree flex flex-col gap-2">
+        <BulleAnne>
+          {bas
+            ? `Votre lit fera environ ${hauteur} cm : c'est assez bas. Je vous montre un coffre plus haut ?`
+            : `Votre lit fera environ ${hauteur} cm : c'est haut. Je vous montre un coffre plus bas ?`}
+        </BulleAnne>
+        <Paire
+          gauche={{ l: "Non, ça me va", f: ok }}
+          droite={{ l: "Oui, montrez-moi", f: () => maj(autre ? { sommierRef: autre.vue.ref, alerteHauteur: true } : { alerteHauteur: true }) }}
+        />
+      </div>
+    );
+  }
+  const actuelle = compo.hauteurPieds ?? 0;
+  const dispo = HAUTEURS_PIEDS.filter((h) => o.pieds.some((p) => p.hauteur === h));
+  const cible = bas ? dispo.find((h) => h > actuelle) : [...dispo].reverse().find((h) => h < actuelle);
+  return (
+    <div className="adl-entree flex flex-col gap-2">
+      <BulleAnne>
+        {bas
+          ? `Votre lit fera environ ${hauteur} cm : c'est assez bas. Je vous montre des pieds plus hauts ?`
+          : `Votre lit fera environ ${hauteur} cm : c'est haut. Je vous montre des pieds plus bas ?`}
+      </BulleAnne>
+      <Paire
+        gauche={{ l: "Non, ça me va", f: ok }}
+        droite={{
+          l: bas ? "Oui, des pieds plus hauts" : "Oui, des pieds plus bas",
+          f: () => maj(cible ? { hauteurPieds: cible, piedsRef: null, alerteHauteur: true } : { alerteHauteur: true }),
+        }}
+      />
     </div>
   );
 }
@@ -369,34 +482,49 @@ function EtapePieds({ compo, o, maj }: PropsEtape) {
   const sommier = sommierChoisi(compo, o);
   const hauteurs = HAUTEURS_PIEDS.filter((h) => o.pieds.some((p) => p.hauteur === h));
   const choisi = o.pieds.find((p) => p.vue.ref === compo.piedsRef);
-  if (!sommier) return <BulleAnne>Les pieds se fixent sous le sommier : sans sommier Epeda, on passe à la tête de lit.</BulleAnne>;
-  if (sommier.coffre) return <BulleAnne>Votre sommier coffre se pose au sol : pas besoin de pieds. Passons à la tête de lit.</BulleAnne>;
+  if (!sommier) return <BulleAnne>Les pieds se fixent sous le sommier : sans sommier Epeda, votre lit est prêt.</BulleAnne>;
+  if (sommier.coffre) return <BulleAnne>Votre sommier coffre se pose au sol : pas besoin de pieds.</BulleAnne>;
+  const deux = !!sommier.deux;
+  // Présentés en accord avec le coloris : bois clair et métal clair d'abord sur un tissu clair, bois foncé et noir sur un tissu foncé.
+  const tissuClair = clair(teinte(compo.coloris));
+  const modeles = o.pieds
+    .filter((p) => p.hauteur === compo.hauteurPieds)
+    .sort((a, b) => Number(clair(TEINTES_PIEDS[b.teinte]) === tissuClair) - Number(clair(TEINTES_PIEDS[a.teinte]) === tissuClair));
+  const hauteur = choisi ? hauteurLit(compo, o) : null;
   return (
     <div className="flex flex-col gap-4">
-      <BulleAnne>D&apos;abord la hauteur : plus le lit est haut, plus il est facile de s&apos;y asseoir et de se lever.</BulleAnne>
+      {compo.coloris && (
+        <BulleAnne>
+          <span className="font-medium">Votre lit a sa couleur. Dernière touche : les pieds, assortis à votre tissu et à votre sol.</span>
+        </BulleAnne>
+      )}
+      <p className="text-sm text-navy">D&apos;abord la hauteur</p>
       <Choix valeurs={hauteurs} valeur={compo.hauteurPieds} libelle={(h) => `${h} cm`} onChoisir={(h) => maj({ hauteurPieds: h, piedsRef: null })} aria="Hauteur des pieds" />
       {compo.hauteurPieds && (
         <div className="adl-entree flex flex-col gap-2">
-          {o.pieds
-            .filter((p) => p.hauteur === compo.hauteurPieds)
-            .map((p) => (
-              <CarteOption
-                key={p.vue.ref}
-                vue={{ ...p.vue, photo: p.vue.photo }}
-                titre={`Pieds ${sansPieds(p.vue.nom)}`}
-                description={sommier.deux ? "2 jeux de 4 pieds (un par sommier)" : "Jeu de 4 pieds"}
-                prixEpeda
-                pastille={TEINTES_PIEDS[p.teinte] ?? "#8E8C88"}
-                coche={compo.piedsRef === p.vue.ref}
-                onToggle={() => maj({ piedsRef: compo.piedsRef === p.vue.ref ? null : p.vue.ref })}
-              />
-            ))}
+          {modeles.map((p) => (
+            <CarteOption
+              key={p.vue.ref}
+              // Le prix du lit (B21) : avec deux sommiers, « 8 pieds (2 jeux de 4) · 96 € ».
+              vue={{ ...p.vue, prix: p.vue.prix === null ? null : p.vue.prix * (deux ? 2 : 1) }}
+              titre={`Pieds ${sansPieds(p.vue.nom)}`}
+              description={deux ? "8 pieds (2 jeux de 4)" : "Jeu de 4 pieds"}
+              prixEpeda
+              pastille={TEINTES_PIEDS[p.teinte] ?? "#8E8C88"}
+              coche={compo.piedsRef === p.vue.ref}
+              onToggle={() => maj({ piedsRef: compo.piedsRef === p.vue.ref ? null : p.vue.ref })}
+            />
+          ))}
         </div>
       )}
       {choisi && (
-        <BulleAnne key={choisi.vue.ref}>
-          C&apos;est noté : des pieds {sansPieds(choisi.vue.nom).replace(/\s*\d+(\.\d+)?\s*cm/, "").toLowerCase()} de {choisi.hauteur} cm.
-        </BulleAnne>
+        <div key={choisi.vue.ref} className="adl-entree flex flex-col gap-2">
+          <BulleAnne>
+            {choisi.hauteur === 20 && <>Des pieds de 20 cm : l&apos;aspirateur passera dessous, il vous en sera reconnaissant. </>}
+            <span className="font-medium">Vos pieds sont choisis : {libellePieds(choisi, deux)}. Votre lit est complet.</span>
+          </BulleAnne>
+          {hauteur !== null && <AlerteHauteur compo={compo} o={o} maj={maj} hauteur={hauteur} />}
+        </div>
       )}
     </div>
   );
@@ -407,8 +535,10 @@ function EtapeTete({ compo, o, maj }: PropsEtape) {
   // Têtes de lit de la gamme du sommier : une tête Art Déco n'existe pas dans les tissus Dédicace, ni l'inverse.
   const gamme = sommierChoisi(compo, o)?.collection;
   const tetes = gamme ? o.tetes.filter((t) => t.collection === gamme) : o.tetes;
-  const debordPossible = !!o.tetes.find((t) => t.vue.ref === compo.teteRef)?.vueDebord;
-  const complet = !!(tete && compo.sommierRef);
+  const base = o.tetes.find((t) => t.vue.ref === compo.teteRef);
+  const debordPossible = !!base?.vueDebord;
+  const largeur = (v?: VueProduit) => v?.dimension?.match(/^(\d+)/)?.[1];
+  const complet = !!(tete && compo.sommierRef && compo.matelasRef);
   const valeurLivraison = prixLivraison(3);
   return (
     <div className="flex flex-col gap-4">
@@ -427,12 +557,15 @@ function EtapeTete({ compo, o, maj }: PropsEtape) {
       </div>
       {tete && (
         <div className="adl-entree flex flex-col gap-3">
-          <BulleAnne key={tete.vue.ref}>C&apos;est noté : la tête de lit {tete.vue.nom}.</BulleAnne>
-          <p className="text-sm text-navy">Sa largeur</p>
+          <BulleAnne key={tete.vue.ref}>
+            {/prestige/i.test(tete.vue.nom) ? "La Prestige : votre chambre prend des airs d'hôtel." : `C'est noté : la tête de lit ${tete.vue.nom}.`}
+          </BulleAnne>
+          {debordPossible && <p className="text-sm text-navy">Sa largeur</p>}
+          {debordPossible && (
           <div className="grid gap-2" role="radiogroup" aria-label="Largeur de la tête de lit">
             {[
-              { v: false, l: "À fleur du lit" },
-              ...(debordPossible ? [{ v: true, l: "Avec un débord d'environ 10 cm de chaque côté" }] : []),
+              { v: false, l: `À la largeur du lit (${largeur(base?.vue)} cm)` },
+              { v: true, l: `Plus large que le lit (${largeur(base?.vueDebord)} cm)` },
             ].map((x) => (
               <button
                 key={x.l}
@@ -448,6 +581,7 @@ function EtapeTete({ compo, o, maj }: PropsEtape) {
               </button>
             ))}
           </div>
+          )}
         </div>
       )}
       {complet && (
@@ -466,7 +600,7 @@ function EtapeTete({ compo, o, maj }: PropsEtape) {
           </div>
         </div>
       )}
-      {!tete && !compo.pasDeTete && <Lien onClick={() => maj({ pasDeTete: true, teteRef: null })}>Pas de tête de lit</Lien>}
+      {!tete && !compo.pasDeTete && <Lien onClick={() => maj({ pasDeTete: true, teteRef: null, etape: 4 })}>Pas de tête de lit</Lien>}
       {compo.pasDeTete && !tete && <p className="text-sm text-graphite">Pas de tête de lit : c&apos;est noté.</p>}
     </div>
   );
@@ -509,9 +643,14 @@ function EtapeColoris({ compo, o, maj }: PropsEtape) {
   const photo = photoComposition(sommier?.vue.ref, !!tete, compo.coloris);
   if (!sommier && !tete) return <BulleAnne>Votre matelas n&apos;a pas de coloris à choisir : votre lit est prêt.</BulleAnne>;
   const quoi = sommier && tete ? "le sommier et la tête de lit" : sommier ? "le sommier" : "la tête de lit";
+  const fin = !!compo.coloris && (!sommier || sommier.coffre);
   return (
     <div className="flex flex-col gap-4">
-      <BulleAnne>Dernière touche : le coloris. Il habille {quoi}{sommier && tete ? ", assortis" : ""}.</BulleAnne>
+      <BulleAnne>
+        {tete && <span className="block font-medium">Votre tête de lit est choisie : la tête de lit {tete.vue.nom}. Passons au coloris de votre ensemble.</span>}
+        Le coloris habille {quoi}
+        {sommier && tete ? ", assortis" : ""}.
+      </BulleAnne>
       {photo && (
         <figure className="m-0 flex flex-col gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -526,7 +665,12 @@ function EtapeColoris({ compo, o, maj }: PropsEtape) {
       )}
       <Pastilles liste={ensemble} valeur={compo.coloris} onChoisir={(c) => maj({ coloris: c })} aria={sommier && tete ? "Coloris de l'ensemble" : "Coloris"} />
       {compo.coloris && <p key={compo.coloris} className="adl-entree text-center font-serif text-[32px] leading-none text-navy">{nomTissu(compo.coloris)}</p>}
-      {compo.coloris && <BulleAnne key={`r${compo.coloris}`}>{reactionColoris(compo.coloris)}</BulleAnne>}
+      {compo.coloris && (
+        <BulleAnne key={`r${compo.coloris}`}>
+          {reactionColoris(compo.coloris)}
+          {fin && <span className="block font-medium">Votre lit a sa couleur. Il est complet.</span>}
+        </BulleAnne>
+      )}
       {sommier && tete && !separe && <Lien onClick={() => setSepare(true)}>Choisir un coloris différent pour la tête de lit</Lien>}
       {sommier && tete && separe && (
         <div className="adl-entree flex flex-col gap-2">
@@ -567,21 +711,24 @@ function MonLitQuiSeConstruit({
   onOuvrir: () => void;
 }) {
   const couches = couchesRemplies(compo);
-  const n = Object.values(couches).filter(Boolean).length;
+  const n = Object.entries(couches).filter(([k, v]) => v && !(k === "Pieds" && sommierChoisi(compo, options)?.coffre)).length;
   const total = useCompte(totalMonLit(etat));
   const conseille = totalConseilleMonLit(etat);
   const sommier = sommierChoisi(compo, options);
   const dessin = (
     <DessinLit
-      couches={{ sommier: !!sommier, pieds: couches.Pieds, tete: !!compo.teteRef, deux: sommier?.deux }}
+      couches={{ sommier: !!sommier, pieds: couches.Pieds, tete: !!compo.teteRef, deux: sommier?.deux, coffre: sommier?.coffre }}
       teinte={teinte(compo.coloris)}
       teinteTete={teinte(colorisDeLaTete(compo))}
+      teintePieds={TEINTES_PIEDS[options.pieds.find((p) => p.vue.ref === compo.piedsRef)?.teinte ?? ""]}
       className={compact ? "h-10 w-[72px] shrink-0" : "w-full"}
     />
   );
   const [profilOuvert, setProfilOuvert] = useState(false);
   // Le segment « protection » seulement si le protège-matelas est offert (19/12/2026, 23 h 30).
-  const segments = COUCHES.filter((c) => c !== "Protection" || couches.Protection);
+  // Avec un coffre, pas de pieds : le lit est complet à 4 sur 4 (5.1).
+  const segments = COUCHES.filter((c) => (c !== "Protection" || couches.Protection) && !(c === "Pieds" && sommier?.coffre));
+  const hauteur = hauteurLit(compo, options);
   const derniere = [...COUCHES].reverse().find((c) => c !== "Protection" && couches[c]) ?? "Matelas";
   // Le cadeau du protège-matelas monte dans la barre quand le sommier entre dans le lit.
   const cadeau = sommier && compo.matelasRef ? (
@@ -598,7 +745,7 @@ function MonLitQuiSeConstruit({
             <span className="block text-[11px] font-medium tracking-[0.16em] text-gold-deep">VOTRE LIT PREND FORME</span>
             <span className="block text-sm text-navy">
               {derniere}
-              {compo.matelasRef ? ` · ${n} sur 5` : ""}
+              {compo.matelasRef ? ` · ${n} sur ${sommier?.coffre ? 4 : 5}` : ""}
             </span>
           </span>
           <span className="text-right text-[15px] font-medium text-navy">{euros(total)}</span>
@@ -610,6 +757,12 @@ function MonLitQuiSeConstruit({
     <div className="flex flex-col gap-3 rounded-[20px] border border-linen bg-white p-4">
       <p className="text-[11px] font-medium tracking-[0.16em] text-gold-deep">VOTRE LIT PREND FORME</p>
       {dessin}
+      {hauteur !== null && (
+        <p className="flex items-center gap-2 text-sm text-navy">
+          <span aria-hidden className="inline-block h-4 w-px bg-gold" />
+          Hauteur de votre lit : environ {hauteur} cm
+        </p>
+      )}
       <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${segments.length}, minmax(0, 1fr))` }}>
         {segments.map((c) => (
           <div key={c} className="flex flex-col gap-1">
@@ -665,17 +818,23 @@ export function ModeProjet({
   const etape = Math.min(Math.max(compo.etape, 2), 5);
   const allerA = (e: number) => onMaj({ etape: e });
   const sommier = !!compo.sommierRef;
-  const faites: Record<number, boolean> = {
-    1: true,
-    2: sommier,
-    3: !!compo.piedsRef || !!sommierChoisi(compo, options)?.coffre,
-    4: !!compo.teteRef || !!compo.pasDeTete,
-    5: !!compo.coloris,
+  const coffre = !!sommierChoisi(compo, options)?.coffre;
+  const tete = !!compo.teteRef;
+  const aColorer = sommier || tete; // matelas seul : pas de coloris (A4)
+  const faites: Record<number, boolean> = { 1: true, 2: sommier, 3: tete, 4: !!compo.coloris, 5: !!compo.piedsRef };
+  // Étapes sautées : en pointillés, « Facultatif » (5.1).
+  const sautees: Record<number, boolean> = { 2: !sommier && etape > 2, 3: !!compo.pasDeTete || (!tete && etape > 3), 4: !aColorer, 5: !sommier };
+  // Nouvel ordre : sommier → tête de lit → coloris → pieds. Sans sommier ou avec un coffre, pas d'étape pieds.
+  const suivante = (e: number): number | null => {
+    if (e === 2) return 3;
+    if (e === 3) return aColorer ? 4 : null;
+    if (e === 4) return sommier && !coffre ? 5 : null;
+    return null;
   };
-  // Sans sommier, on saute les pieds.
-  // Sans sommier, ou avec un coffre (posé au sol), on saute les pieds.
-  const suivante = (e: number) => (e === 2 && (!sommier || sommierChoisi(compo, options)?.coffre) ? 4 : e + 1);
-  const prochaine = etape < 5 ? suivante(etape) : null;
+  const prochaine = suivante(etape);
+  const manqueColoris = aColorer && !compo.coloris;
+  const manquePieds = etape === 5 && sommier && !coffre && !compo.piedsRef;
+  const bloque = (etape >= 4 && manqueColoris) || manquePieds || (!prochaine && manqueColoris);
   const question = compo.gardeSommier === undefined;
 
   const entete = (
@@ -696,27 +855,29 @@ export function ModeProjet({
             Votre lit <i>prend forme</i>
           </h2>
           <BulleAnne>Composez votre lit complet : je vous offre le protège-matelas, et la livraison jusque dans votre chambre.</BulleAnne>
-          <BulleAnne>Vous gardez votre sommier actuel ?</BulleAnne>
+          {/* A5 (21/12/2026) : le matelas seul n'est jamais une impasse ; plus de question « vous gardez votre sommier ? » (B12). */}
+          <BulleAnne>Votre matelas est dans votre lit. On passe à la livraison, ou vous voulez le compléter ?</BulleAnne>
           {question ? (
-            <div className="ml-12 flex flex-wrap gap-2">
-              <button onClick={() => onMaj({ gardeSommier: false, etape: 2 })} className="min-h-11 rounded-full border border-linen bg-white px-5 text-sm text-navy">
-                Non, je le change
-              </button>
-              <button onClick={() => onMaj({ gardeSommier: true })} className="min-h-11 rounded-full border border-linen bg-white px-5 text-sm text-navy">
-                Oui, je le garde
-              </button>
-            </div>
+            <Paire
+              gauche={{ l: "Compléter mon lit", f: () => onMaj({ gardeSommier: false, etape: 2 }) }}
+              droite={{
+                l: "Passer à la livraison",
+                f: () => {
+                  onMaj({ gardeSommier: true });
+                  onCommander();
+                },
+              }}
+            />
           ) : (
             <>
-              <p className="ml-12 self-start rounded-[20px] rounded-tr-md bg-navy px-4 py-2 text-[15px] text-ivory">Oui, je le garde</p>
               <BulleAnne>
                 C&apos;est noté : on se concentre sur votre matelas. Une franchise : un sommier fatigué use un matelas neuf. Avec un sommier Epeda, la
                 garantie passe de 7 à 10 ans.
               </BulleAnne>
               <button onClick={onCommander} className="min-h-12 w-full rounded-full bg-navy px-6 text-[15px] font-medium text-ivory">
-                Continuer avec {avecArticle(options.matelas.nom)}
+                Passer à la livraison
               </button>
-              <Lien onClick={() => onMaj({ gardeSommier: false, etape: 2 })}>Finalement, je regarde les sommiers</Lien>
+              <Lien onClick={() => onMaj({ gardeSommier: false, etape: 2 })}>Compléter mon lit</Lien>
             </>
           )}
         </div>
@@ -729,10 +890,10 @@ export function ModeProjet({
         <div className="flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 px-5 pb-6 pt-5 md:px-8">
             {entete}
-            <Progression etape={etape} faites={faites} allerA={allerA} />
+            <Progression etape={etape} faites={faites} sautees={sautees} sansPieds={coffre} allerA={allerA} />
             <div>
               <h2 className="font-serif text-[32px] leading-tight text-navy">
-                Votre lit prend forme · <i>{ETAPES[etape - 1].toLowerCase()}</i>
+                Votre lit prend forme · <i>{TITRES_ETAPES[etape - 1]}</i>
               </h2>
               <p className="mt-2 text-sm text-graphite">
                 {dimensionLisible(compo.dimension)} ·{" "}
@@ -743,9 +904,9 @@ export function ModeProjet({
             </div>
             <div key={etape} className="adl-entree">
               {etape === 2 && <EtapeSommier compo={compo} o={options} maj={onMaj} aimeMoelleux={aimeMoelleux} accesDifficile={accesDifficile} />}
-              {etape === 3 && <EtapePieds compo={compo} o={options} maj={onMaj} />}
-              {etape === 4 && <EtapeTete compo={compo} o={options} maj={onMaj} />}
-              {etape === 5 && <EtapeColoris compo={compo} o={options} maj={onMaj} />}
+              {etape === 3 && <EtapeTete compo={compo} o={options} maj={onMaj} />}
+              {etape === 4 && <EtapeColoris compo={compo} o={options} maj={onMaj} />}
+              {etape === 5 && <EtapePieds compo={compo} o={options} maj={onMaj} />}
             </div>
           </div>
         </div>
@@ -756,12 +917,22 @@ export function ModeProjet({
             <div className="md:hidden">
               <MonLitQuiSeConstruit compo={compo} options={options} etat={etat} retrait={retrait} compact onOuvrir={onOuvrirMonLit} />
             </div>
+            {/* Le bouton nomme l'étape qui suit vraiment (B22) ; inactif sans coloris (A4) ou sans pieds, jamais caché. */}
             <button
-              onClick={() => (prochaine ? allerA(prochaine) : onCommander())}
-              className="min-h-12 w-full rounded-full bg-navy px-6 text-[15px] font-medium text-ivory"
+              onClick={() => !bloque && (prochaine ? allerA(prochaine) : onCommander())}
+              aria-disabled={bloque}
+              className={cn(
+                "min-h-12 w-full rounded-full px-6 text-[15px] font-medium",
+                bloque ? "cursor-not-allowed bg-linen text-graphite" : "bg-navy text-ivory"
+              )}
             >
-              {prochaine ? `Étape suivante : ${ETAPES[prochaine - 1].toLowerCase()}` : "Mon lit est composé"}
+              {prochaine ? `Étape suivante : ${TITRES_ETAPES[prochaine - 1]}` : "Mon lit est composé"}
             </button>
+            {bloque && (
+              <p className="-mt-1 text-center text-xs text-graphite" role="status">
+                {manqueColoris && etape >= 4 ? "Choisissez le coloris de votre sommier et de votre tête de lit." : manquePieds ? "Choisissez vos pieds : ils fixent la hauteur de votre lit." : "Choisissez le coloris de votre sommier et de votre tête de lit."}
+              </p>
+            )}
             <button onClick={onOuvrirMonLit} className="min-h-11 text-sm text-gold-deep underline underline-offset-4 md:hidden">
               Enregistrer mon lit
             </button>

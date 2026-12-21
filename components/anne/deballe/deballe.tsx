@@ -28,7 +28,8 @@ const attente = (m: MessageDeballe) =>
   m.visuel === "aucun" ? Math.min(2500, 1500 + 20 * mots(m.texte)) : 4000 + 300 * mots(m.texte);
 
 // La réassurance : un seul bloc bleu nuit, le seul du parcours (juste avant le paiement depuis le 19/12/2026).
-export function Reassurance({ p }: { p: VueProduit }) {
+// avecSommier (21/12/2026) : les promesses suivent la composition ; non précisé (déballe), la phrase d'origine.
+export function Reassurance({ p, avecSommier }: { p: VueProduit; avecSommier?: boolean }) {
   return (
     <div className="flex flex-col gap-3 rounded-[20px] bg-navy p-5 text-ivory">
       <p className="text-[11px] font-medium tracking-[0.18em] text-gold-light">VOUS ÊTES TRANQUILLE</p>
@@ -41,7 +42,17 @@ export function Reassurance({ p }: { p: VueProduit }) {
       </p>
       <span className="h-px bg-ivory/20" />
       <p className="text-[15px] text-ivory/90">
-        <b className="font-medium text-ivory">10 ans de garantie</b>, avec le sommier associé.
+        {avecSommier === false ? (
+          <>
+            <b className="font-medium text-ivory">7 ans de garantie</b> pour le matelas.
+          </>
+        ) : avecSommier ? (
+          <b className="font-medium text-ivory">10 ans de garantie avec le sommier</b>
+        ) : (
+          <>
+            <b className="font-medium text-ivory">10 ans de garantie</b>, avec le sommier associé.
+          </>
+        )}
       </p>
       {p.fabriqueEnFrance && (
         <p className="text-[15px] text-ivory/90">

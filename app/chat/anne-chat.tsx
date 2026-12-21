@@ -531,6 +531,7 @@ function ChatAnne({
             }}
             initial={coord?.valide ?? coord?.brouillon}
             onRetour={() => setVue("projet")}
+            onQuestion={() => poserQuestion()}
             onGarder={() => setPanneauOuvert(true)}
             onBrouillon={(b) => majCoord({ brouillon: b })}
             onTermine={(c) => {
@@ -555,6 +556,8 @@ function ChatAnne({
             matelas={options.matelas}
             onRetour={() => setVue("projet")}
             garder={carteGarder}
+            onGarder={garderLeLit}
+            retour={`/chat?projet=${projetId}`}
             coordonnees={coord?.valide}
             onModifierCoordonnees={() => {
               majCoord({ brouillon: coord?.valide ? { ...coord.valide, relu: undefined } : undefined });
@@ -564,7 +567,7 @@ function ChatAnne({
             installation={{
               cochee: !!compo.installation,
               prix: prixInstallation(compo, options),
-              offerte: !!(compo.sommierRef && compo.teteRef),
+              offerte: !!(compo.matelasRef && compo.sommierRef && compo.teteRef),
               onBasculer: () => majCompo({ installation: !compo.installation }),
             }}
           />
@@ -928,13 +931,21 @@ function ChatAnne({
         <button
           aria-label="Fermer « Mon lit »"
           onClick={() => setPanneauOuvert(false)}
-          className="fixed inset-0 z-40 bg-navy/30 lg:hidden"
+          className={cn("fixed inset-0 z-40 bg-navy/30", vue === "projet" && compo ? "" : "lg:hidden")}
         />
       )}
       <aside
         className={cn(
-          "flex-col border-l border-border bg-ivory lg:static lg:flex lg:w-[380px] xl:w-[420px]",
-          panneauOuvert ? "adl-monte fixed inset-x-0 bottom-0 top-12 z-50 flex rounded-t-[20px] lg:rounded-none" : "hidden"
+          "flex-col border-l border-border bg-ivory",
+          // Mode projet (B26) : sur ordinateur, un seul panneau « Mon lit » (celui du mode projet) ; celui-ci ne s'ouvre qu'à la demande.
+          vue === "projet" && compo
+            ? panneauOuvert
+              ? "adl-monte fixed inset-x-0 bottom-0 top-12 z-50 flex rounded-t-[20px] lg:left-auto lg:w-[420px] lg:rounded-none"
+              : "hidden"
+            : cn(
+                "lg:static lg:flex lg:w-[380px] xl:w-[420px]",
+                panneauOuvert ? "adl-monte fixed inset-x-0 bottom-0 top-12 z-50 flex rounded-t-[20px] lg:rounded-none" : "hidden"
+              )
         )}
       >
         <PanneauMonLit

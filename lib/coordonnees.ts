@@ -47,6 +47,7 @@ export function erreurChamp(champ: Champ, v: string): string | null {
     case "nom":
       return s ? null : "Il manque votre nom.";
     case "email":
+      if (!s) return "Il manque votre e-mail.";
       return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s) ? null : "Cet e-mail semble incomplet.";
     case "telephone": {
       const n = normaliserTel(s);

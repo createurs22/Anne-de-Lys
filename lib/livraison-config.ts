@@ -4,11 +4,11 @@
 
 export type Engagement = { id: string; icone: "escalier" | "calendrier" | "livreurs" | "telephone" | "coche"; texte: string; actif: boolean; seulementInstallation?: boolean };
 
+// Textes reformulés par Alex (21/12/2026, 1 h 12) pour être vrais dès le lancement.
 export const ENGAGEMENTS: Engagement[] = [
-  { id: "acces", icone: "escalier", texte: "Je vérifie l'accès avant (étage, escalier, couloir), pour que le jour de la livraison se passe sans surprise.", actif: true },
-  { id: "date", icone: "calendrier", texte: "Je vous confirme la date, et je vous préviens avant le passage du livreur.", actif: true },
+  { id: "acces", icone: "escalier", texte: "Je vérifie avec vous l'accès à votre chambre (étage, escalier, couloir), pour que le jour de la livraison se passe sans surprise.", actif: true },
+  { id: "date", icone: "calendrier", texte: "Je vous confirme votre date de livraison dès que le transporteur me la donne, et vous la retrouvez dans votre espace client.", actif: true },
   { id: "installation", icone: "livreurs", texte: "Deux livreurs montent votre lit jusque dans votre chambre, l'installent, et repartent avec l'ancien.", actif: true, seulementInstallation: true },
-  { id: "suivi", icone: "telephone", texte: "Vous suivez votre lit dans votre espace client.", actif: true },
   { id: "sav", icone: "coche", texte: "Et si quelque chose cloche, c'est moi qui m'en occupe.", actif: true },
 ];
 
@@ -58,7 +58,6 @@ export function zoneDe(cp: string): Zone | null {
 export function phraseZone(cp: string, ville?: string | null) {
   const z = zoneDe(cp);
   if (!z) return MESSAGE_HORS_ZONE;
-  const arr = cp.startsWith("75") ? Number(cp.slice(3)) : 0;
-  const lieu = arr ? `Paris ${arr}${arr === 1 ? "er" : "e"}` : (ville ?? cp);
-  return `${lieu}, c'est dans ma zone${z.installation ? " : livraison jusque dans la chambre possible" : ""}. ${z.delai}`;
+  void ville;
+  return "Je livre chez vous. En général 3 à 4 semaines ; je vous confirme la date exacte après la commande.";
 }

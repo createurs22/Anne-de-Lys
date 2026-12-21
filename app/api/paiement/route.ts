@@ -8,14 +8,17 @@ import { creerCommande, majCommande } from "@/lib/serveur/commande";
 
 export async function POST(req: Request) {
   const stripe = stripeTest();
-  if (!stripe)
-    return Response.json(
-      { erreur: "Le paiement de démonstration n'est pas encore branché : il manque la clé de test Stripe." },
-      { status: 503 }
-    );
+  if (!stripe) {
+    // 7.4 (21/12/2026) : le client ne lit jamais la cause technique, elle reste dans les journaux.
+    console.error("[paiement] clé de test Stripe absente");
+    return Response.json({ erreur: "Le paiement en ligne ouvre très bientôt. Je vous garde votre lit : vous le retrouverez tel quel." }, { status: 503 });
+  }
   const corps = (await req.json().catch(() => ({}))) as { etat?: unknown; conversation?: string; coordonnees?: unknown };
   const etat = etatAffiche.safeParse(corps.etat);
   if (!etat.success) return Response.json({ erreur: "Lit invalide." }, { status: 400 });
+  // A4 (21/12/2026) : aucune commande sans coloris. Un sommier ou une tête de lit porte son tissu dans son nom (« · Chenillé grège »).
+  const sansColoris = etat.data.lignes.some((l) => (l.categorie === "sommier" || l.categorie === "tete_de_lit") && !/ · /.test(l.nom));
+  if (sansColoris) return Response.json({ erreur: "Choisissez le coloris de votre sommier et de votre tête de lit." }, { status: 400 });
   try {
     const lignes = lignesAPayer(etat.data).filter((l) => l.prixUnitaire > 0);
     if (!lignes.length) return Response.json({ erreur: "Rien à payer." }, { status: 400 });

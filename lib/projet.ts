@@ -102,10 +102,31 @@ export type Compo = {
   colorisTete?: string | null; // un autre coloris pour la tête de lit (sinon, celui de l'ensemble)
   pasDeTete?: boolean;
   protection?: boolean; // ajoutée par le client (sans sommier, elle est payante)
-  etape: number; // 1 matelas, 2 sommier, 3 pieds, 4 tête de lit, 5 coloris (ordre du 19/12/2026, 18 h)
+  alerteHauteur?: boolean; // l'alerte de hauteur a été dite (une seule fois par lit)
+  budgetVu?: boolean; // la phrase du budget dépassé a été dite (une seule fois)
+  etape: number; // 1 matelas, 2 sommier, 3 tête de lit, 4 coloris, 5 pieds (nouvel ordre du 21/12/2026)
 };
 
-export const ETAPES = ["Matelas", "Sommier", "Pieds", "Tête de lit", "Coloris"] as const;
+// Nouvel ordre (prompt CTO du 21/12/2026, 5.1) : les pieds en dernier, accordés au tissu et au sol.
+export const ETAPES = ["Matelas", "Sommier", "Tête de lit", "Coloris", "Pieds"] as const;
+export const TITRES_ETAPES = ["le matelas", "le sommier", "la tête de lit", "le coloris", "les pieds"] as const;
+
+// La hauteur du lit : pieds + sommier + matelas (6). null si on ne la connaît pas encore.
+export function hauteurLit(c: Compo, o: OptionsProjet): number | null {
+  const s = sommierChoisi(c, o);
+  if (!s?.hauteurCm) return null;
+  const pieds = s.coffre ? 0 : o.pieds.find((p) => p.vue.ref === c.piedsRef)?.hauteur;
+  if (pieds === undefined) return null;
+  return Math.round(pieds + s.hauteurCm + (o.matelas.epaisseurCm ?? 0));
+}
+
+// « 8 pieds Cylindriques wengé, 17 cm » (5.7, 5.8).
+export function libellePieds(p: OptionPieds, deux: boolean) {
+  const modele = p.vue.nom.replace(/^Pieds /, "").replace(/ \(jeu de 4\)$/, "").replace(/\s*\d+(\.\d+)?\s*cm$/, "");
+  const [premier, ...reste] = modele.split(" ");
+  const pluriel = /s$/.test(premier) ? premier : `${premier}s`;
+  return `${deux ? 8 : 4} pieds ${[pluriel, ...reste].join(" ")}, ${p.hauteur} cm`;
+}
 
 export function teteChoisie(c: Compo, o: OptionsProjet) {
   const t = c.teteRef ? o.tetes.find((x) => x.vue.ref === c.teteRef) : undefined;
@@ -283,7 +304,7 @@ export function cadeaux(c: Compo, o: OptionsProjet) {
   return { acquis, prochain };
 }
 
-export const COUCHES = ["Matelas", "Sommier", "Pieds", "Tête", "Protection"] as const;
+export const COUCHES = ["Matelas", "Sommier", "Tête", "Pieds", "Protection"] as const;
 // Ce que compte chaque couche (19/12/2026, 15 h) : Matelas = le matelas choisi ; Sommier = un sommier Epeda ajouté ;
 // Pieds = un jeu de pieds choisi (étape à part depuis le 19/12/2026, 18 h) ; Tête = une tête de lit ajoutée ;
 // Protection = le protège-matelas (offert avec le sommier, ou ajouté). Matelas + sommier + tête + protège = 5 sur 5.

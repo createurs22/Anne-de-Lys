@@ -428,7 +428,9 @@ export function ParcoursLivraison({
   onBrouillon,
   onTermine,
   onDemandeIle,
+  onQuestion,
 }: {
+  onQuestion?: () => void;
   installation: boolean;
   prerempli: Prerempli;
   initial?: Brouillon;
@@ -461,8 +463,17 @@ export function ParcoursLivraison({
   const horsZone = !!cpEnvoye && !zoneDe(cpEnvoye);
 
   return (
-    <div className="flex-1 overflow-y-auto">
-      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-5 pb-10 pt-5 md:px-8">
+    <div className="relative flex-1 overflow-y-auto">
+      {/* 7.2 b : le client n'est jamais enfermé dans la carte, « Une question ? » reste visible en bas à droite. */}
+      {onQuestion && (
+        <button
+          onClick={onQuestion}
+          className="fixed bottom-5 right-5 z-30 min-h-11 rounded-full border border-linen bg-white px-4 text-sm text-navy shadow-sm lg:right-[400px] xl:right-[440px]"
+        >
+          Une question ?
+        </button>
+      )}
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-5 pb-24 pt-5 md:px-8">
         <button onClick={onRetour} className="flex min-h-11 items-center gap-2 self-start text-sm text-gold-deep">
           <ArrowLeft className="size-4" aria-hidden /> Modifier mon lit
         </button>

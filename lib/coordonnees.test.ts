@@ -26,7 +26,7 @@ test("zones : la France entière sauf les îles", () => {
   assert.equal(zoneDe("56360"), null);
   assert.equal(zoneDe("17310"), null);
   assert.equal(zoneDe("97400"), null);
-  assert.match(phraseZone("75002"), /^Paris 2e, c'est dans ma zone : livraison jusque dans la chambre possible\./);
+  assert.match(phraseZone("75002"), /^Je livre chez vous\. En général 3 à 4 semaines/);
 });
 
 import { coordonnees } from "./coordonnees.ts";

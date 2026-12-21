@@ -28,14 +28,15 @@ export function lignesAPayer(etatClient: EtatMonLit) {
   const lignes = etat.lignes.filter((l) => !estPiste(l));
   const sommier = lignes.some((l) => l.categorie === "sommier");
   const tete = lignes.some((l) => l.categorie === "tete_de_lit");
+  const matelas = lignes.some((l) => l.categorie === "matelas"); // A7 : les cadeaux supposent le matelas
   const produits = lignes.filter((l) => l.categorie !== "service");
-  for (const l of produits) if (l.offertAuLieuDe !== undefined && !sommier) throw new Error("Cadeau sans sommier.");
+  for (const l of produits) if (l.offertAuLieuDe !== undefined && !(sommier && matelas)) throw new Error("Cadeau sans sommier.");
   const grille = prixLivraison(Math.max(1, compterPieces(produits)));
   const services = lignes
     .filter((l) => l.categorie === "service")
     .map((l) => {
       if (l.ref === REF_PIED_IMMEUBLE) return { ...l, prixUnitaire: 0 };
-      if (l.ref === REF_LIVRAISON) return { ...l, prixUnitaire: sommier && tete ? 0 : grille };
+      if (l.ref === REF_LIVRAISON) return { ...l, prixUnitaire: matelas && sommier && tete ? 0 : grille };
       throw new Error(`Service inconnu : ${l.ref}`);
     });
   return [...produits, ...services];
