@@ -434,17 +434,8 @@ export function DeballeAnne({
     setTimeout(() => setBasAtteint(true), 2000);
   }, []);
 
-  // « Passer la présentation » mène directement à la révélation ; la suite se joue ensuite normalement.
+  // Plus de « Passer la présentation » (Alex, 21/12/2026) : chacun suit la présentation.
   const iRevelation = d.messages.findIndex((m) => m.visuel === "revelation");
-  const passer = () => {
-    setPausesPassees(new Set(["voir", "decouvrir"]));
-    if (iRevelation < 0 || vus > iRevelation) {
-      setBasAtteint(true);
-      setVus(total);
-    } else setVus(iRevelation + 1);
-    setPhase("visuel");
-  };
-
   const visuel = (m: MessageDeballe) => {
     switch (m.visuel) {
       case "hotels":
@@ -496,13 +487,6 @@ export function DeballeAnne({
 
   return (
     <div className="my-2 flex flex-col gap-5">
-      {!fini && (iRevelation < 0 || vus <= iRevelation) && (
-        <div className="-mb-2 flex justify-end">
-          <button onClick={passer} className="min-h-11 text-sm text-gold-deep underline underline-offset-4">
-            Passer la présentation
-          </button>
-        </div>
-      )}
       {d.messages.slice(0, vus).map((m, i) => {
         const estCourant = i === vus - 1;
         if (estCourant && phase === "ecrit") return <AnneEcrit key={m.n} />;

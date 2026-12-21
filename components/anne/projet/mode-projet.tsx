@@ -320,6 +320,8 @@ function EtapeSommier({ compo, o, maj, aimeMoelleux, accesDifficile }: PropsEtap
   if (!conseille) return <BulleAnne>Je n&apos;ai pas de sommier associé à ce matelas dans ma sélection : passons à la suite.</BulleAnne>;
   return (
     <div className="flex flex-col gap-4">
+      {/* Choisir le matelas ouvre directement le configurateur (Alex, 21/12/2026) : on invite à compléter, sans forcer. */}
+      {!sommier && <BulleAnne>Composez votre lit complet : je vous offre le protège-matelas, et la livraison jusque dans votre chambre.</BulleAnne>}
       <BulleAnne>Le sommier se choisit en fonction de votre matelas. {phraseSommier(o.matelas.nom, conseille, aimeMoelleux)}</BulleAnne>
       {deuxFormats && jum && accesDifficile && <BulleAnne>Avec votre escalier, je vous conseille deux sommiers {jum[1]} × {jum[2]}.</BulleAnne>}
       {deuxFormats && jum && (
@@ -428,7 +430,7 @@ function EtapeSommier({ compo, o, maj, aimeMoelleux, accesDifficile }: PropsEtap
           />
         </div>
       )}
-      {!sommier && <Lien onClick={() => maj({ gardeSommier: true, sommierRef: null, piedsRef: null })}>Finalement, je garde mon sommier</Lien>}
+
     </div>
   );
 }
@@ -771,6 +773,17 @@ function MonLitQuiSeConstruit({
           </div>
         ))}
       </div>
+      {/* L'ordre à droite (Alex, 21/12/2026) : matelas, sommier, tête de lit, pieds, puis la protection offerte et la livraison. */}
+      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+        {etat.lignes
+          .filter((l) => l.categorie !== "service" && l.envoi !== 1)
+          .map((l) => (
+            <li key={l.ref} className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="min-w-0 text-navy">{l.nom}</span>
+              <span className="shrink-0 text-navy">{euros(l.prixUnitaire * (l.quantite ?? 1))}</span>
+            </li>
+          ))}
+      </ul>
       <Cadeaux compo={compo} options={options} retrait={retrait} />
       <div className="border-t border-linen pt-3">
         <PrixAnne prix={total} prixConseille={conseille} taille="ligne" />
@@ -837,7 +850,6 @@ export function ModeProjet({
   const manqueColoris = aColorer && !compo.coloris;
   const manquePieds = etape === 5 && sommier && !coffre && !compo.piedsRef;
   const bloque = (etape >= 4 && manqueColoris) || manquePieds || (!prochaine && manqueColoris);
-  const question = compo.gardeSommier === undefined;
   // 1.10 : le budget dépassé, une seule fois, au moment où le total dépasse le haut de la fourchette.
   const budget = etat.profil.budget ?? "";
   const nombres = [...budget.replace(/(\d)\s(?=\d{3})/g, "$1").matchAll(/\d+/g)].map((x) => Number(x[0]));
@@ -852,45 +864,6 @@ export function ModeProjet({
       </button>
     </div>
   );
-
-  // Il garde son sommier : on se concentre sur le matelas (décision d'Alex, 19/12/2026, 18 h 36).
-  if (question || compo.gardeSommier)
-    return (
-      <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-5 pb-10 pt-5 md:px-8">
-          {entete}
-          <h2 className="font-serif text-[36px] leading-none text-navy">
-            Votre lit <i>prend forme</i>
-          </h2>
-          <BulleAnne>Composez votre lit complet : je vous offre le protège-matelas, et la livraison jusque dans votre chambre.</BulleAnne>
-          {/* A5 (21/12/2026) : le matelas seul n'est jamais une impasse ; plus de question « vous gardez votre sommier ? » (B12). */}
-          <BulleAnne>Votre matelas est dans votre lit. On passe à la livraison, ou vous voulez le compléter ?</BulleAnne>
-          {question ? (
-            <Paire
-              gauche={{ l: "Compléter mon lit", f: () => onMaj({ gardeSommier: false, etape: 2 }) }}
-              droite={{
-                l: "Passer à la livraison",
-                f: () => {
-                  onMaj({ gardeSommier: true });
-                  onCommander();
-                },
-              }}
-            />
-          ) : (
-            <>
-              <BulleAnne>
-                C&apos;est noté : on se concentre sur votre matelas. Une franchise : un sommier fatigué use un matelas neuf. Avec un sommier Epeda, la
-                garantie passe de 7 à 10 ans.
-              </BulleAnne>
-              <button onClick={onCommander} className="min-h-12 w-full rounded-full bg-navy px-6 text-[15px] font-medium text-ivory">
-                Passer à la livraison
-              </button>
-              <Lien onClick={() => onMaj({ gardeSommier: false, etape: 2 })}>Compléter mon lit</Lien>
-            </>
-          )}
-        </div>
-      </div>
-    );
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -955,6 +928,18 @@ export function ModeProjet({
               <p className="-mt-1 text-center text-xs text-graphite" role="status">
                 {manqueColoris && etape >= 4 ? "Choisissez le coloris de votre sommier et de votre tête de lit." : manquePieds ? "Choisissez vos pieds : ils fixent la hauteur de votre lit." : "Choisissez le coloris de votre sommier et de votre tête de lit."}
               </p>
+            )}
+            {/* Le client qui ne veut que le matelas a toujours son chemin vers la livraison (Alex, 21/12/2026). */}
+            {!sommier && !tete && (
+              <button
+                onClick={() => {
+                  onMaj({ gardeSommier: true, sommierRef: null, piedsRef: null, teteRef: null });
+                  onCommander();
+                }}
+                className="min-h-11 text-sm text-navy underline underline-offset-4"
+              >
+                Je souhaite acheter uniquement le matelas
+              </button>
             )}
             <button onClick={onOuvrirMonLit} className="min-h-11 text-sm text-gold-deep underline underline-offset-4 md:hidden">
               Enregistrer mon lit

@@ -28,7 +28,7 @@ const ETIQUETTE: Record<string, string> = {
   pieds: "Pieds",
   service: "Livraison et installation",
 };
-const ORDRE = ["matelas", "pack", "sommier", "pieds", "tete_de_lit", "protection", "surmatelas", "service"];
+const ORDRE = ["matelas", "pack", "surmatelas", "sommier", "tete_de_lit", "pieds", "protection", "service"];
 const PROFIL: Record<string, string> = {
   probleme: "Ce qui ne va pas",
   dormeurs: "Qui dort",

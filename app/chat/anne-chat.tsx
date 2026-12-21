@@ -463,7 +463,7 @@ function ChatAnne({
   // Sans dimension connue (ancienne présentation), on laisse Anne confirmer le choix.
   const choisirProduit = (p: VueProduit) => {
     if (!p.dimension) return envoyer(`C'est celui-là : le ${p.nom}.`, [p.ref]);
-    setCompo({ matelasRef: p.ref, dimension: p.dimension, etape: 2 });
+    setCompo({ matelasRef: p.ref, dimension: p.dimension, etape: 2, gardeSommier: false });
     setRetrait(null);
     setVue("projet");
   };

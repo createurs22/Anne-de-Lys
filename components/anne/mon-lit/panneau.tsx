@@ -23,7 +23,8 @@ const ETIQUETTE: Record<string, string> = {
   pack: "Ensemble",
   service: "Livraison",
 };
-const ORDRE = ["tete_de_lit", "protection", "matelas", "pack", "surmatelas", "sommier", "pieds", "oreiller", "couette", "service"];
+// Ordre de « Mon lit » (Alex, redit le 21/12/2026) : matelas, sommier, tête de lit, pieds, protection offerte, livraison.
+const ORDRE = ["matelas", "pack", "surmatelas", "sommier", "tete_de_lit", "pieds", "protection", "oreiller", "couette", "service"];
 
 const LIBELLES_PROFIL: Record<string, string> = {
   probleme: "Ce qui ne va pas",
