@@ -16,6 +16,7 @@ import { differences, epaisseurMaxEncastrable, voisinsEventail, zonesDe } from "
 import { produitParRef } from "@/lib/catalogue";
 import { libelleAjout } from "@/lib/piece";
 import { filtrerMonLit } from "@/lib/filtre-lit";
+import { MOTS_SANTE, PHRASE_CONSEILLER, PHRASE_SANTE } from "@/lib/sante";
 import { normaliserTel, telMobile } from "@/lib/coordonnees";
 import { redis } from "@/lib/serveur/redis";
 import { cause, modeleAnne, noterErreur, noterSucces } from "@/lib/serveur/modele";
@@ -94,6 +95,14 @@ export async function POST(req: Request) {
       : null;
   };
 
+  // Ce que le client vient d'écrire : une question, ou un mot de santé (garde-fous A1 et A2 du 21/12/2026).
+  const dernierClient = (messages.filter((m) => m.role === "user").at(-1)?.parts ?? [])
+    .map((p) => (p.type === "text" ? p.text : ""))
+    .join(" ");
+  const sante = MOTS_SANTE.test(dernierClient);
+  const clientDemande = sante || /\?/.test(dernierClient) || /^(est-ce|combien|pourquoi|comment|quel|quelle|qui|où|quand|c'est quoi|dites|expliquez)/i.test(dernierClient.trim());
+  let refusQuestion = 0;
+
   // Rien n'entre dans « Mon lit » sans un clic du client sur un bouton qui nomme la pièce (19/12/2026, 23 h 30).
   // Pièces autorisées : celles que le client a cliquées (métadonnée « ajouts » de ses messages), celles du mode projet,
   // et celles déjà validées par le site dans un « Mon lit » précédent.
@@ -126,7 +135,11 @@ export async function POST(req: Request) {
     messages: modeles,
     // Anne s'arrête dès qu'elle a posé sa question : le client répond en cliquant.
     // Elle s'arrête aussi après une présentation : le client répond avec les boutons de la présentation.
-    stopWhen: [isStepCount(8), hasToolCall("poser_question"), hasToolCall("choisir_confort"), hasToolCall("montrer_piece"), hasToolCall("resumer_profil"), hasToolCall("presenter_recommandation"), hasToolCall("presenter_deballe")],
+    stopWhen: [
+      isStepCount(8),
+      // On ne s'arrête sur poser_question que si l'outil l'a accepté (garde-fou A1).
+      ({ steps }) =>
+        !!steps.at(-1)?.toolResults.some((t) => t.toolName === "poser_question" && (t.output as { ok?: boolean } | undefined)?.ok !== false), hasToolCall("choisir_confort"), hasToolCall("montrer_piece"), hasToolCall("resumer_profil"), hasToolCall("presenter_recommandation"), hasToolCall("presenter_deballe")],
     tools: {
       rechercher_produits: tool({
         description:
@@ -195,6 +208,12 @@ export async function POST(req: Request) {
         description:
           "Pose UNE question au client avec des réponses toutes prêtes, affichées en boutons cliquables. À utiliser pour chaque question. Une seule information par question. Appeler en dernier : la conversation s'arrête jusqu'à la réponse du client.",
         inputSchema: z.object({
+          reponse: z
+            .string()
+            .optional()
+            .describe(
+              "OBLIGATOIRE si le client vient de poser une question ou de parler de santé : ta réponse, 1 à 3 phrases (50 mots ; 100 pour une question technique). Affichée avant la question. Ne l'écris pas aussi en texte avant l'outil. Jamais « Reprenons » à la place d'une réponse."
+            ),
           reaction: z
             .string()
             .optional()
@@ -215,7 +234,26 @@ export async function POST(req: Request) {
             .max(5)
             .describe("2 à 5 réponses probables, de la plus courante à la plus rare"),
         }),
-        execute: async () => ({ ok: true, note: "Question affichée. Attends la réponse du client." }),
+        // Garde-fou du 21/12/2026 (A1, A2) : le modèle sautait une question sur deux (« Reprenons : … » sans réponse).
+        // Si le client a posé une question ou parlé de santé, une réponse est obligatoire ; sinon l'outil refuse et le modèle
+        // se relance. Deuxième échec : la phrase du conseiller. La santé reçoit toujours la phrase de référence.
+        execute: async ({ reponse, reaction }) => {
+          let r = (reponse ?? "").trim();
+          if (sante && !/médecin|kiné/i.test(r)) r = `${PHRASE_SANTE}${r ? ` ${r}` : ""}`;
+          const vide = !r || (/^reprenons\b/i.test(r) && r.length < 40);
+          if (clientDemande && vide) {
+            refusQuestion += 1;
+            if (refusQuestion === 1)
+              return {
+                ok: false,
+                erreur:
+                  "Le client t'a posé une question : réponds-y d'abord dans le champ reponse (1 à 3 phrases), puis repose ta question. Jamais « Reprenons » seul.",
+              };
+            r = PHRASE_CONSEILLER;
+          }
+          if (/^reprenons\b/i.test((reaction ?? "").trim()) && !r) return { ok: true, reponse: null, reaction: null, note: "Question affichée." };
+          return { ok: true, reponse: r || null, note: "Question affichée. Attends la réponse du client." };
+        },
       }),
       presenter_recommandation: tool({
         description:

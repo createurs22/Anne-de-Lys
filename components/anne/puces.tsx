@@ -21,7 +21,9 @@ export function Puces({
   libellePreciser = "Autre chose ? Précisez-le à Anne",
   reaction,
   rassurer,
+  reponse,
 }: {
+  reponse?: string; // la réponse d'Anne à la question du client, toujours avant sa question (garde-fou du 21/12/2026)
   question?: string;
   reaction?: string; // Anne réagit à la réponse précédente : même bulle, au-dessus de la question (variante A)
   rassurer?: boolean; // la réassurance sur le choix en ligne, une fois, dans sa propre bulle à filet or
@@ -35,6 +37,9 @@ export function Puces({
   const liste = reponses.filter((r) => r?.libelle).slice(0, 5);
   return (
     <div className="my-1">
+      {reponse && (
+        <p className="mb-2 rounded-[20px] rounded-tl-md border border-linen bg-white px-4 py-3 text-[15px] leading-relaxed text-navy">{reponse}</p>
+      )}
       {reaction && rassurer && (
         <p className="mb-2 rounded-[20px] rounded-tl-md border border-linen bg-white px-4 py-3 text-[15px] leading-relaxed text-navy">
           {reaction}

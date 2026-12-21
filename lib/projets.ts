@@ -111,31 +111,51 @@ export function nouvelId() {
 // ——— La conversation en cours (19/12/2026) ———
 // Gardée sur l'appareil à chaque message, pour qu'un rechargement de la page ne fasse jamais repartir de zéro.
 // L'identifiant est aussi mis dans l'adresse (/chat?c=…) : recharger reprend la même conversation.
-const CLE_EN_COURS = "anne-de-lys:conversation-en-cours";
+// Une conversation par identifiant (prompt CTO du 21/12/2026, A3) : /chat?c=[id] recharge toujours celle-là,
+// et deux onglets ne s'écrasent plus. Un pointeur garde la dernière conversation, pour « Parler à Anne ».
+const CLE_CONVERSATION = (id: string) => `anne-de-lys:conversation:${id}`;
+const CLE_DERNIERE = "anne-de-lys:derniere-conversation";
+const CLE_ANCIENNE = "anne-de-lys:conversation-en-cours"; // format d'avant le 21/12/2026
 export type ConversationEnCours = { id: string; messages: UIMessage[]; nom?: string; majLe: string };
 
-export function lireEnCours(): ConversationEnCours | null {
+function lire(cle: string): ConversationEnCours | null {
   try {
-    const v = localStorage.getItem(CLE_EN_COURS);
+    const v = localStorage.getItem(cle);
     return v ? (JSON.parse(v) as ConversationEnCours) : null;
   } catch {
     return null;
   }
 }
 
+export function lireEnCours(id?: string): ConversationEnCours | null {
+  const ancienne = lire(CLE_ANCIENNE);
+  if (id) return lire(CLE_CONVERSATION(id)) ?? (ancienne?.id === id ? ancienne : null);
+  let derniere: string | null = null;
+  try {
+    derniere = localStorage.getItem(CLE_DERNIERE);
+  } catch {}
+  return (derniere && lire(CLE_CONVERSATION(derniere))) || ancienne;
+}
+
 export function ecrireEnCours(c: Omit<ConversationEnCours, "majLe">) {
   try {
-    localStorage.setItem(CLE_EN_COURS, JSON.stringify({ ...c, majLe: new Date().toISOString() }));
+    localStorage.setItem(CLE_CONVERSATION(c.id), JSON.stringify({ ...c, majLe: new Date().toISOString() }));
+    localStorage.setItem(CLE_DERNIERE, c.id);
+    if (lire(CLE_ANCIENNE)?.id === c.id) localStorage.removeItem(CLE_ANCIENNE);
   } catch {
     /* stockage plein ou indisponible : on ne bloque pas la conversation */
   }
 }
 
-export function oublierEnCours() {
+export function oublierEnCours(id?: string) {
   try {
-    const c = lireEnCours();
-    localStorage.removeItem(CLE_EN_COURS);
-    if (c) localStorage.removeItem(`adl:compo:${c.id}`);
+    const c = id ? { id } : lireEnCours();
+    if (!c) return;
+    localStorage.removeItem(CLE_CONVERSATION(c.id));
+    localStorage.removeItem(`adl:compo:${c.id}`);
+    localStorage.removeItem(`adl:coord:${c.id}`);
+    if (localStorage.getItem(CLE_DERNIERE) === c.id) localStorage.removeItem(CLE_DERNIERE);
+    if (lire(CLE_ANCIENNE)?.id === c.id) localStorage.removeItem(CLE_ANCIENNE);
   } catch {
     /* rien à faire */
   }

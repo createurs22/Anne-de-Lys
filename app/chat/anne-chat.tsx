@@ -151,7 +151,7 @@ export function AnneChat({
       // 1. Un lit enregistré (?projet=…). 2. La conversation en cours sur cet appareil (?c=…, ou /chat sans rien).
       // 3. Sinon une nouvelle conversation (ex. depuis la page d'accueil, avec ?q=…).
       const existant = projetId ? await lireProjet(projetId) : undefined;
-      const enCours = lireEnCours();
+      const enCours = conversationId ? lireEnCours(conversationId) : lireEnCours();
       const aUnClient = !!enCours?.messages.some((m) => m.role === "user");
       // Une question tapée sur l'accueil part dans une conversation neuve ; l'ancien lit est gardé dans les projets.
       if (!nouvelle && !projetId && !conversationId && premierMessage && enCours && aUnClient) await garderSiProduit(enCours);
@@ -170,6 +170,7 @@ export function AnneChat({
         return;
       }
       const reprendre = !nouvelle && enCours && enCours.messages.length && (conversationId ? enCours.id === conversationId : !premierMessage);
+      // Un identifiant inconnu sur cet appareil garde son identifiant (jamais une autre conversation à sa place).
       // Le lit composé d'un projet enregistré revient avec lui (autre appareil, navigation privée).
       if (existant?.compo)
         try {
@@ -181,7 +182,7 @@ export function AnneChat({
         ? { id: existant.id, messages: existant.messages, nom: existant.nom }
         : reprendre
           ? { id: enCours.id, messages: enCours.messages, nom: enCours.nom, reprise: true }
-          : { id: nouvelId(), messages: [] };
+          : { id: !nouvelle && conversationId ? conversationId : nouvelId(), messages: [] };
       if (!actif) return;
       // L'adresse garde l'identifiant (et perd ?q=…) : recharger la page reprend la même conversation.
       if (!existant) window.history.replaceState(null, "", `/chat?c=${encodeURIComponent(choix.id)}`);
@@ -215,7 +216,7 @@ export function AnneChat({
             <button
               onClick={async () => {
                 await garderSiProduit(bonRetour);
-                oublierEnCours();
+                oublierEnCours(bonRetour.id);
                 setBonRetour(null);
                 setNouvelle((n) => n + 1);
               }}
@@ -238,7 +239,7 @@ export function AnneChat({
       presentation={presentation}
       premierMessage={initial.messages.length || initial.reprise ? undefined : conversationId ? undefined : premierMessage}
       onRecommencer={() => {
-        oublierEnCours();
+        oublierEnCours(initial.id);
         setInitial(null);
         setNouvelle((n) => n + 1);
       }}
@@ -657,12 +658,15 @@ function ChatAnne({
                           return contientPresentation(m) ? null : <Texte key={i} texte={p.text} />;
                         if (p.type === "tool-poser_question") {
                           const q = (p as { input?: Question }).input;
-                          if (!q) return null;
+                          const sortie = (p as { state?: string; output?: { ok?: boolean; reponse?: string | null; reaction?: null } }).output;
+                          // Une question refusée par le garde-fou (pas de réponse au client) ne s'affiche pas : la relance la remplace.
+                          if (!q || (p as { state?: string }).state !== "output-available" || sortie?.ok === false) return null;
                           const derniere = idx === messages.length - 1;
                           return (
                             <Puces
                               key={i}
-                              reaction={(q as { reaction?: string }).reaction}
+                              reponse={sortie?.reponse ?? undefined}
+                              reaction={sortie?.reaction === null ? undefined : (q as { reaction?: string }).reaction}
                               rassurer={(q as { rassurer?: boolean }).rassurer && premiereReassurance(idx)}
                               question={q.question}
                               reponses={(q.reponses ?? []).filter((r): r is Puce => !!r?.libelle)}
