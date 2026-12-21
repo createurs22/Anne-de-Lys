@@ -36,7 +36,6 @@ const SUGGESTIONS = [
   "Mon lit me déçoit",
   "Je déménage ou j'emménage",
   "Envie d'un lit plus confortable",
-  "Juste un oreiller ou une couette",
   "Je regarde, sans projet précis",
 ];
 
@@ -518,6 +517,10 @@ function ChatAnne({
             onChangerTaille={() => poserQuestion("Je voudrais changer la taille de mon lit.")}
             onCommander={() => setVue(coord?.valide?.relu ? "paiement" : "livraison")}
             onOuvrirMonLit={() => setPanneauOuvert(true)}
+            onDemander={(t) => {
+              setVue("chat");
+              envoyer(t);
+            }}
           />
         </section>
       ) : compo && options && etatCompose && (vue === "livraison" || (vue === "paiement" && !coord?.valide?.relu)) ? (
@@ -648,6 +651,15 @@ function ChatAnne({
                     <div className="max-w-[85%] rounded-2xl rounded-br-md bg-navy px-4 py-2.5 text-[15px] leading-relaxed text-ivory">
                       {m.parts.map((p, i) => (p.type === "text" ? <span key={i}>{p.text}</span> : null))}
                     </div>
+                    {!!(m.metadata as { ajouts?: string[] } | undefined)?.ajouts?.length &&
+                      (() => {
+                        const t = m.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+                        return /^Ajouter /.test(t) ? (
+                          <p className="adl-entree max-w-[85%] text-right text-xs text-gold-deep">
+                            Ajouté à votre lit : {t.replace(/^Ajouter /, "").replace(/\.$/, "")}
+                          </p>
+                        ) : null;
+                      })()}
                     {retenuApres(idx) && (
                       <p className="adl-entree max-w-[85%] text-right text-xs text-graphite">Anne retient : {retenuApres(idx)}</p>
                     )}
@@ -689,9 +701,7 @@ function ChatAnne({
                             <div key={i} className="ml-12 flex max-w-sm flex-col gap-3">
                               {o.phrase && <p className="text-[15px] text-graphite">{o.phrase}</p>}
                               <CarteProduit produit={o.produit} />
-                              {deja ? (
-                                <p className="text-sm text-graphite">Dans votre lit.</p>
-                              ) : (
+                              {deja ? null : (
                                 <button
                                   disabled={!active}
                                   onClick={() => envoyer(`${o.bouton}.`, [o.produit!.ref])}

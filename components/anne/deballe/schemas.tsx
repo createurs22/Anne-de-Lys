@@ -165,8 +165,11 @@ export function SchemaCoupe({
       <ol className="m-0 flex list-none flex-col divide-y divide-linen p-0">
         {couches.map((c, i) => (
           <li key={c.nom} className="flex items-center gap-3 py-2.5">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-navy text-xs text-ivory">{i + 1}</span>
-            <Dessin couche={c.dessin} />
+            {/* Lecteurs d'écran (B29) : la liste numérote déjà 1 à 6 ; le chiffre et le dessin sont décoratifs. */}
+            <span aria-hidden className="flex size-7 shrink-0 items-center justify-center rounded-full bg-navy text-xs text-ivory">{i + 1}</span>
+            <span aria-hidden className="contents">
+              <Dessin couche={c.dessin} />
+            </span>
             <span className="min-w-0 text-sm leading-snug">
               <b className="block font-medium text-navy">{c.nom}</b>
               <span className="text-graphite">{c.matiere}</span>

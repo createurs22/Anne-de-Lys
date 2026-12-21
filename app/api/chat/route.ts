@@ -115,6 +115,16 @@ export async function POST(req: Request) {
       .flatMap((p) => (p as { output?: { etat?: EtatMonLit } }).output?.etat?.lignes.map((l) => l.ref) ?? []),
   ]);
   const filtrerLit = (etat: EtatMonLit) => filtrerMonLit(etat, autorisees);
+  // B1 (21/12/2026) : un geste, une action. Le client vient de toucher « Ajouter… » : la pièce entre tout de suite
+  // (premier pas forcé sur mettre_a_jour_mon_lit), sans second bouton ni doublon.
+  const ajoutsDuTour = ((messages.at(-1)?.role === "user" && (messages.at(-1)?.metadata as { ajouts?: string[] } | undefined)?.ajouts) || []) as string[];
+  const dernierLit = messages
+    .flatMap((m) => m.parts)
+    .filter((p) => p.type === "tool-mettre_a_jour_mon_lit")
+    .map((p) => (p as { output?: { etat?: EtatMonLit } }).output?.etat)
+    .filter(Boolean)
+    .at(-1);
+  const dejaDansLeLit = new Set<string>([...(dernierLit?.lignes.map((l) => l.ref) ?? []), ...(projet.success ? projet.data.lignes.map((l) => l.ref) : [])]);
 
   // Tenir sur la durée (test du 19/12/2026) : les règles « répondre d'abord » sont rappelées à la fin du contexte,
   // dans le dernier message du client, à chaque tour (et l'état du mode projet s'il est en cours).
@@ -133,6 +143,8 @@ export async function POST(req: Request) {
     instructions:
       ANNE_PROMPT + (INVITATION_CONJOINT ? CONSIGNES_INVITATION_CONJOINT : "") + consignesBudget() + CONSIGNE_PRESENTATION[presentation],
     messages: modeles,
+    prepareStep: ({ stepNumber }) =>
+      stepNumber === 0 && ajoutsDuTour.length ? { toolChoice: { type: "tool" as const, toolName: "mettre_a_jour_mon_lit" as const } } : undefined,
     // Anne s'arrête dès qu'elle a posé sa question : le client répond en cliquant.
     // Elle s'arrête aussi après une présentation : le client répond avec les boutons de la présentation.
     stopWhen: [
@@ -494,7 +506,7 @@ export async function POST(req: Request) {
       }),
       montrer_piece: tool({
         description:
-          "Montre au client UNE pièce du catalogue (photo, nom, prix) avec le bouton « J'ajoute la tête de lit Prestige à mon lit ». C'est la seule façon de faire entrer une pièce dans « Mon lit » : rien n'y entre sans ce clic. À utiliser quand le client demande d'ajouter une pièce (« ajoute la Prestige ») ou quand tu lui proposes une pièce.",
+          "Montre au client UNE pièce du catalogue (photo, nom, prix) avec le bouton « Ajouter la tête de lit Prestige » (un seul toucher l'ajoute). Ne la montre pas si elle est déjà dans « Mon lit ». C'est la seule façon de faire entrer une pièce dans « Mon lit » : rien n'y entre sans ce clic. À utiliser quand le client demande d'ajouter une pièce (« ajoute la Prestige ») ou quand tu lui proposes une pièce.",
         inputSchema: z.object({
           ref: z.string().describe("Référence du produit dans le catalogue (rechercher_produits)"),
           dimension: z.string().optional().describe("Dimension du lit, ex. 160x200"),
@@ -503,6 +515,7 @@ export async function POST(req: Request) {
         execute: async ({ ref, dimension, phrase }) => {
           const p = produitParRef(ref);
           if (!p) return { erreur: "Référence inconnue : refais rechercher_produits." };
+          if (dejaDansLeLit.has(ref)) return { erreur: "Cette pièce est déjà dans « Mon lit » : ne la remontre pas, passe à la suite." };
           const vue = vueParRef(ref, dimension ? normaliserDimension(dimension) : undefined);
           if (!vue) return { erreur: "Référence inconnue : refais rechercher_produits." };
           return { produit: vue, bouton: libelleAjout(p.categorie, p.nom), phrase: phrase ?? null };

@@ -5,6 +5,8 @@ import Link from "next/link";
 import { estPiste, totalConseilleMonLit, totalMonLit } from "@/lib/mon-lit";
 import { PrixAnne } from "@/components/anne/prix-anne";
 import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
+import { FleurDeLys } from "@/components/anne/prix-anne";
 import { lireRecap, statutRecap } from "@/lib/serveur/recap";
 import { vueParRef } from "@/lib/serveur/produits";
 import { dimensionLisible, euros } from "@/lib/vue-produit";
@@ -43,8 +45,12 @@ async function Contenu({ params }: { params: PageProps<"/mon-lit/[jeton]">["para
   if (!recap) {
     const statut = await statutRecap(jeton).catch(() => "inconnu" as const);
     return (
-      <div className="mx-auto flex max-w-md flex-col items-center gap-2 px-5 py-16 text-center">
-        <h1 className="font-serif text-[32px] font-normal text-navy">
+      // Même gabarit que la page introuvable (B29).
+      <div className="mx-auto flex max-w-md flex-col items-center gap-4 px-6 py-20 text-center">
+        <span className="flex size-20 items-center justify-center rounded-full border border-gold bg-white" aria-hidden>
+          <FleurDeLys className="size-9 text-gold" />
+        </span>
+        <h1 className="font-serif text-[28px] font-normal leading-tight text-navy">
           {statut === "expire" ? "Ce récapitulatif a expiré." : "Ce récapitulatif est introuvable."}
         </h1>
         <p className="text-sm text-graphite">{statut === "expire" ? "Les récapitulatifs restent ouverts 30 jours." : "Vérifiez le lien reçu."}</p>
@@ -179,6 +185,7 @@ async function Contenu({ params }: { params: PageProps<"/mon-lit/[jeton]">["para
 export default function PageRecap({ params }: PageProps<"/mon-lit/[jeton]">) {
   return (
     <>
+      <SiteHeader />
       <main className="min-h-dvh bg-ivory">
         <Suspense fallback={<div className="min-h-dvh" />}>
           <Contenu params={params} />

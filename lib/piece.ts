@@ -19,5 +19,5 @@ export function pieceNommee(categorie: string, nom: string) {
   return art.endsWith("'") ? `${art}${c}` : `${art} ${c}`;
 }
 
-// Le bouton qui fait entrer une pièce dans « Mon lit » : rien n'y entre sans ce clic (19/12/2026, 23 h 30).
-export const libelleAjout = (categorie: string, nom: string) => `J'ajoute ${pieceNommee(categorie, nom)} à mon lit`;
+// Le bouton qui fait entrer une pièce dans « Mon lit » : un geste, une action (21/12/2026). « Ajouter la tête de lit Prestige ».
+export const libelleAjout = (categorie: string, nom: string) => `Ajouter ${pieceNommee(categorie, nom)}`;

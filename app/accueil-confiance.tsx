@@ -35,7 +35,7 @@ export function QuiEstAnne() {
           <div className="mt-6 space-y-4 text-[17px] leading-relaxed text-graphite">
             <p>
               Anne a été formée par des spécialistes de la literie qui cumulent 25 ans en boutiques de marque. Elle
-              connaît chaque matelas, chaque sommier, chaque oreiller qu&apos;elle vous propose, au centimètre et à
+              connaît chaque matelas, chaque sommier qu&apos;elle vous propose, au centimètre et à
               l&apos;euro près.
             </p>
             <p>
@@ -81,18 +81,6 @@ const MAISONS = [
     metier: "Literie",
     texte: "Des lits simples et bien faits, pour un premier grand lit comme pour la chambre d'amis. Fabriqués à Vesoul, en Haute-Saône.",
   },
-  {
-    nom: "Drouault",
-    logo: { src: "/marques/drouault.png", h: "h-[68px]" },
-    metier: "Oreillers, couettes, surmatelas",
-    texte: "Une manufacture du Mans depuis 1850, Entreprise du Patrimoine Vivant. Le confort des grands hôtels.",
-  },
-  {
-    nom: "Anne de Solène",
-    logo: { src: "/marques/anne-de-solene.png", h: "h-9" },
-    metier: "Linge de lit",
-    texte: "Héritière d'une filature vosgienne fondée en 1906 : percales, satins de coton et lin lavé.",
-  },
 ];
 
 export function MaisonsAnne({ avecLogos = false }: { avecLogos?: boolean }) {
@@ -102,14 +90,14 @@ export function MaisonsAnne({ avecLogos = false }: { avecLogos?: boolean }) {
         <div className="mx-auto max-w-2xl text-center">
           <p className={eyebrow}>Les maisons d&apos;Anne</p>
           <h2 className="mt-4 font-serif text-4xl leading-tight text-navy md:text-5xl">
-            Cinq maisons françaises, choisies pour leur savoir-faire.
+            Trois maisons françaises, choisies pour leur savoir-faire.
           </h2>
           <p className="mt-5 text-[17px] leading-relaxed text-graphite">
             Anne ne vous propose que des marques qu&apos;elle connaît par cœur.
           </p>
         </div>
 
-        <ul className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-linen bg-linen sm:grid-cols-2 lg:grid-cols-5">
+        <ul className="mt-14 grid gap-px overflow-hidden rounded-2xl border border-linen bg-linen sm:grid-cols-2 lg:grid-cols-3">
           {MAISONS.map((m) => (
             <li key={m.nom} className="flex flex-col bg-white p-7">
               {avecLogos ? (

@@ -13,7 +13,7 @@ export function SiteHeader() {
   }, []);
 
   return (
-    <header className="flex h-[70px] shrink-0 items-center justify-between border-b border-border bg-ivory px-6 md:px-14">
+    <header className="flex h-[70px] shrink-0 items-center justify-between border-b border-border bg-ivory px-4 min-[380px]:px-6 md:px-14">
       <Link href="/" className="flex items-center gap-4" aria-label="Anne de Lys, accueil">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/anne-de-lys-logotype.svg" alt="Anne de Lys" className="h-8 w-auto md:h-9" />
@@ -24,7 +24,7 @@ export function SiteHeader() {
       <nav className="flex items-center gap-5">
         {email ? (
           <>
-            <Link href="/projets" className="text-sm text-navy hover:underline">
+            <Link href="/projets" className="hidden text-sm text-navy hover:underline min-[380px]:inline">
               Mes projets
             </Link>
             <button
@@ -40,7 +40,7 @@ export function SiteHeader() {
             </button>
           </>
         ) : (
-          <Link href="/login" className="text-sm text-navy hover:underline">
+          <Link href="/login" className="hidden text-sm text-navy hover:underline min-[380px]:inline">
             Se connecter
           </Link>
         )}

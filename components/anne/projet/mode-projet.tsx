@@ -802,7 +802,9 @@ export function ModeProjet({
   onChangerTaille,
   onCommander,
   onOuvrirMonLit,
+  onDemander,
 }: {
+  onDemander?: (texte: string) => void;
   compo: Compo;
   options: OptionsProjet;
   etat: EtatMonLit;
@@ -836,6 +838,12 @@ export function ModeProjet({
   const manquePieds = etape === 5 && sommier && !coffre && !compo.piedsRef;
   const bloque = (etape >= 4 && manqueColoris) || manquePieds || (!prochaine && manqueColoris);
   const question = compo.gardeSommier === undefined;
+  // 1.10 : le budget dépassé, une seule fois, au moment où le total dépasse le haut de la fourchette.
+  const budget = etat.profil.budget ?? "";
+  const nombres = [...budget.replace(/(\d)\s(?=\d{3})/g, "$1").matchAll(/\d+/g)].map((x) => Number(x[0]));
+  const plafond = /^plus/i.test(budget.trim()) ? null : (nombres.at(-1) ?? null);
+  const totalLit = totalMonLit(etat);
+  const ecart = plafond ? totalLit - plafond : 0;
 
   const entete = (
     <div className="flex justify-end">
@@ -902,6 +910,21 @@ export function ModeProjet({
                 </button>
               </p>
             </div>
+            {ecart > 0 && !compo.budgetVu && (
+              <div className="adl-entree flex flex-col gap-2">
+                <BulleAnne>Votre lit dépasse de {euros(ecart)} le budget que vous m&apos;aviez donné. Je vous montre une version qui y rentre ?</BulleAnne>
+                <Paire
+                  gauche={{ l: "Non, ça me va", f: () => onMaj({ budgetVu: true }) }}
+                  droite={{
+                    l: "Oui, montrez-moi",
+                    f: () => {
+                      onMaj({ budgetVu: true });
+                      onDemander?.(`Oui, montrez-moi une version de mon lit qui rentre dans mon budget (${budget}).`);
+                    },
+                  }}
+                />
+              </div>
+            )}
             <div key={etape} className="adl-entree">
               {etape === 2 && <EtapeSommier compo={compo} o={options} maj={onMaj} aimeMoelleux={aimeMoelleux} accesDifficile={accesDifficile} />}
               {etape === 3 && <EtapeTete compo={compo} o={options} maj={onMaj} />}

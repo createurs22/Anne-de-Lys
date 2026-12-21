@@ -397,7 +397,7 @@ export function PanneauMonLit({
                   marque="Epeda"
                   taille="total"
                   surNuit
-                  mention="Prix TTC, éco-participation incluse. 100 nuits pour l'adopter."
+                  mention="Prix TTC, éco-participation incluse. 100 nuits pour l'adopter"
                 />
               </div>
             )}
