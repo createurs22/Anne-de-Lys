@@ -334,6 +334,18 @@ export function DeballeAnne({
   const [choisi, setChoisi] = useState<string | null>(null);
   const finRef = useRef<HTMLDivElement>(null);
   const revelationRef = useRef<HTMLDivElement>(null);
+  // 3.6 : « Voir les autres choix ↓ » reste visible dès l'ouverture de la fiche, jusqu'à ce que l'éventail entre dans l'écran.
+  const [eventailVu, setEventailVu] = useState(false);
+  const eventailRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((e) => {
+      if (e.some((x) => x.isIntersecting)) {
+        setEventailVu(true);
+        io.disconnect();
+      }
+    });
+    io.observe(el);
+  }, []);
   const fini = vus >= total && phase === "visuel";
   const courant = d.messages[vus - 1];
   // Pause en cours : le message est affiché et attend le bouton du client.
@@ -496,10 +508,15 @@ export function DeballeAnne({
         if (estCourant && phase === "ecrit") return <AnneEcrit key={m.n} />;
         const montreVisuel = !estCourant || phase === "visuel";
         return (
-          <div key={m.n} className="flex flex-col gap-3" ref={m.visuel === "revelation" ? revelationRef : undefined}>
+          <div
+            key={m.n}
+            className="flex flex-col gap-3"
+            ref={m.visuel === "revelation" ? revelationRef : m.visuel === "eventail" ? eventailRef : undefined}
+          >
             <BulleAnne>
+              {/* Lecteurs d'écran (B29) : les étapes se numérotent 1, 2, 3… dans l'ordre affiché. */}
               <p className="sr-only">
-                {m.n} · {m.titre}
+                {i + 1} · {m.titre}
               </p>
               <p>{m.texte}</p>
               {m.visuel === "montee" && montreVisuel && <EncartMeilleur d={d} />}
@@ -529,6 +546,16 @@ export function DeballeAnne({
       {pause === "decouvrir" && (
         <div className="adl-entree pl-12">
           <BoutonDecouvrir resume={d.resumeReponses} onClick={() => avancer("decouvrir")} />
+        </div>
+      )}
+      {iRevelation >= 0 && vus > iRevelation && !eventailVu && !relit && d.messages.some((m) => m.visuel === "eventail") && (
+        <div className="sticky bottom-3 z-20 flex justify-center">
+          <button
+            onClick={() => finRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })}
+            className="min-h-11 rounded-full border border-linen bg-white px-4 text-[13px] text-navy"
+          >
+            Voir les autres choix ↓
+          </button>
         </div>
       )}
       {relit && !fini && (

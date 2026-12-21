@@ -70,18 +70,22 @@ export function voisinsEventail(choixRef: string, dimension: string, profil: Pro
     .filter((x) => x.p.ref !== choix.p.ref && x.prix >= choix.prix && x.prix < sommet && apporte(x.p))
     .sort((a, b) => a.prix - b.prix);
   const e = envies(profil);
+  // B19 (21/12/2026) : la montée en gamme garde le soutien du choix d'Anne ; l'accueil suit ce que le client a dit.
+  const memeSoutien = dessus.filter((x) => rang(soutien(x.p)) === rang(soutien(choix.p)));
+  const base = memeSoutien.length ? memeSoutien : dessus;
   const pertinents = [
-    ...dessus.filter((x) => x.p.confort === choix.p.confort && x.prix > choix.prix),
-    ...(e.tresFerme ? dessus.filter((x) => /tres ferme/.test(soutien(x.p))) : []),
-    ...(e.moelleux ? dessus.filter((x) => /moelleux/.test(normal(x.p.confort))) : []),
-    ...(e.aDeux ? dessus.filter((x) => /equilibre/.test(soutien(x.p))) : []),
-    ...dessus.filter((x) => x.prix > choix.prix),
+    ...base.filter((x) => x.p.confort === choix.p.confort && x.prix > choix.prix),
+    ...(e.tresFerme ? base.filter((x) => /tres ferme/.test(soutien(x.p))) : []),
+    ...(e.moelleux ? base.filter((x) => /moelleux/.test(normal(x.p.confort))) : []),
+    ...(e.aDeux ? base.filter((x) => /equilibre/.test(soutien(x.p))) : []),
+    ...base.filter((x) => x.prix > choix.prix),
   ];
   const vus = new Set<string>();
   const suite = pertinents.filter((x) => (vus.has(x.p.ref) ? false : (vus.add(x.p.ref), true))).map((x) => x.p);
   const montee = suite[0];
   // « Voir un autre confort » : la montée suivante, avec un autre accueil que la première.
-  const monteeAutre = montee ? (suite.find((p) => p !== montee && accueil(p) !== accueil(montee)) ?? suite[1]) : undefined;
+  const autres = [...suite, ...dessus.map((x) => x.p).filter((p) => !suite.includes(p))];
+  const monteeAutre = montee ? (autres.find((p) => p !== montee && accueil(p) !== accueil(montee)) ?? autres.find((p) => p !== montee)) : undefined;
   return { moinsCher, montee, monteeAutre };
 }
 

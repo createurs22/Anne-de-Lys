@@ -825,7 +825,7 @@ export function ModeProjet({
   const aColorer = sommier || tete; // matelas seul : pas de coloris (A4)
   const faites: Record<number, boolean> = { 1: true, 2: sommier, 3: tete, 4: !!compo.coloris, 5: !!compo.piedsRef };
   // Étapes sautées : en pointillés, « Facultatif » (5.1).
-  const sautees: Record<number, boolean> = { 2: !sommier && etape > 2, 3: !!compo.pasDeTete || (!tete && etape > 3), 4: !aColorer, 5: !sommier };
+  const sautees: Record<number, boolean> = { 2: !sommier && etape > 2, 3: !!compo.pasDeTete || (!tete && etape > 3), 4: !aColorer && etape > 3, 5: !sommier && etape > 2 };
   // Nouvel ordre : sommier → tête de lit → coloris → pieds. Sans sommier ou avec un coffre, pas d'étape pieds.
   const suivante = (e: number): number | null => {
     if (e === 2) return 3;
