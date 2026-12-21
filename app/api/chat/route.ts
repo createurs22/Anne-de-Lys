@@ -100,6 +100,9 @@ export async function POST(req: Request) {
     .map((p) => (p.type === "text" ? p.text : ""))
     .join(" ");
   const sante = MOTS_SANTE.test(dernierClient);
+  // 1.8 (21/12/2026) : au dernier mot, « accès difficile », « encastrable » ou « pas d'accord » déclenche d'abord la question de suite,
+  // jamais le résumé directement : le premier pas est forcé sur poser_question.
+  const suiteDernierMot = /^(L'accès est difficile|Mon lit est encastrable|On n'est pas d'accord sur le confort)/i.test(dernierClient.trim());
   const clientDemande = sante || /\?/.test(dernierClient) || /^(est-ce|combien|pourquoi|comment|quel|quelle|qui|où|quand|c'est quoi|dites|expliquez)/i.test(dernierClient.trim());
   let refusQuestion = 0;
 
@@ -144,7 +147,11 @@ export async function POST(req: Request) {
       ANNE_PROMPT + (INVITATION_CONJOINT ? CONSIGNES_INVITATION_CONJOINT : "") + consignesBudget() + CONSIGNE_PRESENTATION[presentation],
     messages: modeles,
     prepareStep: ({ stepNumber }) =>
-      stepNumber === 0 && ajoutsDuTour.length ? { toolChoice: { type: "tool" as const, toolName: "mettre_a_jour_mon_lit" as const } } : undefined,
+      stepNumber === 0 && ajoutsDuTour.length
+        ? { toolChoice: { type: "tool" as const, toolName: "mettre_a_jour_mon_lit" as const } }
+        : stepNumber === 0 && suiteDernierMot
+          ? { toolChoice: { type: "tool" as const, toolName: "poser_question" as const } }
+          : undefined,
     // Anne s'arrête dès qu'elle a posé sa question : le client répond en cliquant.
     // Elle s'arrête aussi après une présentation : le client répond avec les boutons de la présentation.
     stopWhen: [
